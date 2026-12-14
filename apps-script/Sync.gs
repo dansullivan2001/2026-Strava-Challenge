@@ -41,13 +41,20 @@ function activityRow_(athlete, act) {
 
 function appendRows_(sheet, rows) {
   if (!rows.length) return;
-  const start = sheet.getLastRow() + 1;
+  // Append after the last Activity ID, ignoring helper columns that may be pre-filled further down.
+  const ids = sheet.getRange(1, 2, Math.max(sheet.getLastRow(), 1), 1).getValues();
+  let last = ids.length;
+  while (last > 1 && ids[last - 1][0] === '') last--;
+  const start = last + 1;
+  const tz = spreadsheet_().getSpreadsheetTimeZone();
+  const values = rows.map(r => r.slice(0, 6).concat([Utilities.parseDate(r[6], tz, 'yyyy-MM-dd')]));
   // Text columns are formatted as plain text first, so a name such as "=1+1"
-  // cannot become a formula in a publicly readable sheet, and dates stay YYYY-MM-DD.
+  // cannot become a formula in a publicly readable sheet. Dates must be real date cells: the
+  // column is date-typed, and the dashboard's CSV export blanks values of another type.
   sheet.getRange(start, 1, rows.length, 1).setNumberFormat('@');
   sheet.getRange(start, 3, rows.length, 2).setNumberFormat('@');
-  sheet.getRange(start, 7, rows.length, 1).setNumberFormat('@');
-  sheet.getRange(start, 1, rows.length, 7).setValues(rows);
+  sheet.getRange(start, 7, rows.length, 1).setNumberFormat('yyyy-mm-dd');
+  sheet.getRange(start, 1, rows.length, 7).setValues(values);
 }
 
 /** Public mirror of non-secret challenge settings, for the dashboard. */

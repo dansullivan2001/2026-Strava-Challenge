@@ -53,7 +53,13 @@ function fmt1_(n) { return n.toFixed(1); }
 
 function flagGroup_(year) { return 'celebrated:group:' + year; }
 
-function flagAthlete_(id, year) { return 'celebrated:athlete:' + id + ':' + year; }
+function flagAthlete_(name, year) { return 'celebrated:athlete:' + name + ':' + year; }
+
+/** The existing spelling of a name, ignoring case and extra spaces; otherwise the name as typed. */
+function canonicalName_(typed, known) {
+  const norm = s => String(s).replace(/\s+/g, ' ').trim().toLowerCase();
+  return known.find(k => norm(k) === norm(typed)) || typed;
+}
 
 // ── Stats ────────────────────────────────────────────────────────────────
 
@@ -81,6 +87,14 @@ function computeStats(activities, athletes, opts) {
     per.set(a.id, { id: a.id, name: a.name, ytd: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
   });
 
+  // People with activities this year who have not (re)joined still count towards the headcount.
+  activities.forEach(act => {
+    if (!act.athlete || !act.date || act.date.slice(0, 4) !== String(opts.year) || byName.has(act.athlete)) return;
+    const id = 'sheet:' + act.athlete;
+    byName.set(act.athlete, id);
+    per.set(id, { id: id, name: act.athlete, ytd: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
+  });
+
   const eligible = [];
   let groupTotal = 0;
   activities.forEach(act => {
@@ -100,7 +114,7 @@ function computeStats(activities, athletes, opts) {
 
   eligible.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
-  const groupTarget = athletes.length * opts.individualTarget;
+  const groupTarget = per.size * opts.individualTarget;
   const ty = Number(opts.today.slice(0, 4));
   const pctOfYear = ty > opts.year ? 1 : ty < opts.year ? 0 : dayOfYear_(opts.today) / daysInYear_(opts.year);
   const expectedKm = groupTarget * pctOfYear;
@@ -134,9 +148,9 @@ function computeStats(activities, athletes, opts) {
 function decideCelebrations(stats, flagKeys) {
   const done = new Set(flagKeys);
   const athletes = stats.athletes.filter(s =>
-    s.ytd >= stats.individualTarget && !done.has(flagAthlete_(s.id, stats.year)));
+    s.ytd >= stats.individualTarget && !done.has(flagAthlete_(s.name, stats.year)));
   const group = stats.groupTarget > 0 && stats.groupTotal >= stats.groupTarget && !done.has(flagGroup_(stats.year));
-  const flagsToSet = athletes.map(s => flagAthlete_(s.id, stats.year));
+  const flagsToSet = athletes.map(s => flagAthlete_(s.name, stats.year));
   if (group) flagsToSet.push(flagGroup_(stats.year));
   return { group: group, athletes: athletes, flagsToSet: flagsToSet };
 }

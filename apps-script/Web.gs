@@ -91,6 +91,8 @@ function handleCallback_(p) {
   const stravaId = String(tokens.athlete && tokens.athlete.id);
   if (!stravaId || stravaId === 'undefined') throw new Error('Strava response had no athlete id.');
 
+  invite.name = canonicalName_(invite.name, readActivities_().map(a => a.athlete));
+
   const clash = listAthletes_().find(a => a.name === invite.name && String(a.id) !== stravaId);
   if (clash) return textPage_('Someone has already joined with that name. Start again and add a surname or initial.');
 

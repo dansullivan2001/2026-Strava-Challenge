@@ -37,10 +37,10 @@ test('computeStats: totals, exclusions, year filter, week window, group target',
     { athlete: 'Bob', type: 'Ride', distance: 40, date: '2027-03-14' },  // week (Sun)
     { athlete: 'Bob', type: 'Run', distance: 5, date: '2027-03-07' },    // previous week
     { athlete: 'Bob', type: 'Run', distance: 99, date: '2026-12-31' },   // wrong year
-    { athlete: 'Zed', type: 'Run', distance: 7, date: '2027-03-10' },    // unregistered: group only
+    { athlete: 'Zed', type: 'Run', distance: 7, date: '2027-03-10' },    // not joined yet: still counted
   ];
   const s = L('computeStats')(acts, athletes, baseOpts);
-  assert.strictEqual(s.groupTarget, 4054);
+  assert.strictEqual(s.groupTarget, 6081);
   assert.strictEqual(s.groupTotal, 62);
   const ann = s.athletes.find(a => a.name === 'Ann');
   const bob = s.athletes.find(a => a.name === 'Bob');
@@ -129,6 +129,15 @@ test('buildEmail: variants, escaping, subjects', () => {
   assert.ok(/Challenge complete/.test(m.subject));
   assert.ok(m.html.includes('Challenge complete!'));
   assert.ok(m.html.includes('10,135'));
+});
+
+test('headcount includes people not yet rejoined; names match the sheet', () => {
+  const acts = ['A', 'B', 'C', 'D', 'E'].map(n => ({ athlete: n, type: 'Run', distance: 500, date: '2027-02-01' }));
+  const s = L('computeStats')(acts, [{ id: '1', name: 'A' }], baseOpts);
+  assert.strictEqual(s.groupTarget, 10135);
+  assert.strictEqual(L('decideCelebrations')(s, []).group, false);
+  assert.strictEqual(L('canonicalName_')(' ben  toogood ', ['Ben Toogood']), 'Ben Toogood');
+  assert.strictEqual(L('canonicalName_')('New Person', ['Ben Toogood']), 'New Person');
 });
 
 console.log('\n' + passed + ' tests passed');

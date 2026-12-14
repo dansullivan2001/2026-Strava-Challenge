@@ -13,7 +13,7 @@ Private data (Strava tokens, emails, secrets, celebration flags) is in **Script 
 
 ## Setup
 
-1. **Sheet**: open the Google Sheet (a new one for 2027, shared "Anyone with the link can view" so the dashboard can read it). *Extensions → Apps Script*.
+1. **Sheet**: open the existing 2026 Google Sheet (make a backup copy first; for 2027 use a new one), shared "Anyone with the link can view" so the dashboard can read it). *Extensions → Apps Script*.
 2. **Code**: create one script file per `.gs` file here and paste in the contents. *Project Settings → Show "appsscript.json"* and replace it with `appsscript.json`.
 3. **Config**: edit `Config.gs` (`YEAR`, `DASHBOARD_URL`, `STRAVA_SCOPE`).
 4. **Script Properties** (*Project Settings → Script Properties*):
@@ -38,8 +38,8 @@ Disable the Pipedream workflows **before** `setup()` creates the triggers. Both 
 ## Things to know
 
 - **Scope**: `activity:read` (public activities). Strava's docs, as I recall them, say this also covers "Followers"-visibility activities and excludes only "Only You"; that is not verified. Activities set to "Only You" are never read.
-- **Year**: `Config.gs` defaults to 2027. Set `YEAR = 2026` if you cut over before the 2026 challenge ends.
-- **Group target** counts every registered athlete, so a late joiner raises it. A celebration already sent is not repeated.
+- **Year**: `Config.gs` is set to 2026. After the 3 January 2027 email, disable the triggers or move to a new spreadsheet with `YEAR = 2027`.
+- **Group target** counts everyone registered or with activities this year in the sheet, so a new joiner raises it. A celebration already sent is not repeated.
 - **Route**: landmarks are defined for 10,130 km and scaled so the finish line equals the group target.
 - **Public functions**: Apps Script exposes functions without a trailing underscore to pages it serves. Only people holding the invite key (or completing a Strava callback) are ever served an HTML page. Rotate `INVITE_KEY` if the link leaks. `sendWeeklyEmail` refuses to run twice within 5 days.
 - **Revoked tokens**: the sync marks the athlete, emails you once, and the invite link re-authorises them.
