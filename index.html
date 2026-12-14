@@ -472,7 +472,20 @@ const SHEET_TAB  = 'Activities';
 const GROUP_TGT  = 10130;
 const IND_TGT    = 2026;
 const ATHLETES   = ['Daniel Sullivan','Ben Toogood','Daniel Gilderthorp','Stuart Macnaughtan','Mark Bowden'];
-const EXCL_TYPES = ['walk','hike','walking','hiking'];
+// Allowlist of activity types that count. Mirrors the Strava challenge's qualifying list;
+// anything not listed (e.g. Walk, Hike, WeightTraining) is ignored.
+// Sheet type names are the Strava API sport types, compared case-insensitively.
+const INCL_TYPES = [
+  // Strava's qualifying list
+  'alpineski','backcountryski','canoeing','crossfit','ebikeride','elliptical','soccer','golf',
+  'handcycle','iceskate','inlineskate','kayaking','kitesurf','nordicski','ride','rollerski',
+  'rowing','run','sail','skateboard','snowboard','snowshoe','standuppaddling','surfing','swim',
+  'velomobile','virtualride','virtualrun','wheelchair','windsurf','workout',
+  // Strava sub-types that count under their parent type
+  'trailrun','mountainbikeride','gravelride','emountainbikeride',
+  // Not on Strava's published list, but Strava's totals match the sheet only when it counts
+  'tennis',
+];
 const YEAR       = new Date().getFullYear();
 const YEAR_START = new Date(YEAR, 0, 1);
 const YEAR_END   = new Date(YEAR, 11, 31, 23, 59, 59);
@@ -551,7 +564,7 @@ const inYear = a => {
   return d >= YEAR_START && d <= YEAR_END;
 };
 
-const isEligible = a => !EXCL_TYPES.includes((a.type||'').toLowerCase()) && inYear(a);
+const isEligible = a => INCL_TYPES.includes((a.type||'').toLowerCase()) && inYear(a);
 
 const shortName = name => {
   const parts = name.split(' ');
@@ -605,7 +618,18 @@ async function fetchSheet() {
   const iDur  = col('duration');
   const iDate = col('activity date');
 
+  // Drop repeated rows: the sheet can contain the same Activity ID more than once
+  const seen = new Set();
+  const isFirst = r => {
+    const id = (r[iId] || '').trim();
+    if (!id) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  };
+
   return rows.slice(1)
+    .filter(isFirst)
     .map(r => ({
       athlete:  (r[iAth]  || '').trim(),
       id:       (r[iId]   || '').trim(),
@@ -660,6 +684,11 @@ function renderStats(key) {
       <div class="stat-hint">${fmtKmFull(total)} of ${tgt.toLocaleString()} km</div>
     </div>
     <div class="stat">
+      <div class="stat-lbl">To Go</div>
+      <div class="stat-val">${total >= tgt ? 'Done' : fmtKm(tgt - total)}</div>
+      <div class="stat-hint">${total >= tgt ? `Target of ${tgt.toLocaleString()} km reached` : `${fmtKmFull(tgt - total)} to ${tgt.toLocaleString()} km`}</div>
+    </div>
+    <div class="stat">
       <div class="stat-lbl">Pace vs Target</div>
       <div class="stat-val ${diff>=0?'up':'dn'}">${diff>=0?'+':''}${fmtKm(diff)}</div>
       <div class="stat-hint">Target today: ${fmtKmFull(tgtNow)}</div>
@@ -679,6 +708,12 @@ function renderStats(key) {
       <div class="stat-lbl">Most Active</div>
       <div class="stat-val" style="font-size:1.1rem;padding-top:4px">${shortName(most[0])}</div>
       <div class="stat-hint">${most[1]} activities</div>
+    </div>` : ''}
+    ${!isGroup ? `
+    <div class="stat">
+      <div class="stat-lbl">Total Activities</div>
+      <div class="stat-val">${acts.length.toLocaleString('en-GB')}</div>
+      <div class="stat-hint">${acts.length===1?'activity':'activities'} counted</div>
     </div>` : ''}
   `;
 }
@@ -743,12 +778,8 @@ function renderChart(key) {
     tgtData.push(linearTarget(new Date(d), tgt));
   }
 
-  // Display labels: show one per ~2 weeks
-  const dispLabels = labels.map((l, i) => {
-    if (i % 14 !== 0) return '';
-    const d = parseDate(l);
-    return d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
-  });
+  // Display labels: first day of each month only (every 2nd month on narrow screens)
+  const dispLabels = labels;
 
   if (chart) { chart.destroy(); chart = null; }
 
@@ -809,15 +840,25 @@ function renderChart(key) {
       scales: {
         x: {
           grid: { color:'rgba(255,255,255,0.04)' },
-          ticks: { color:'#666', maxRotation:0, autoSkip:false },
+          ticks: {
+            color:'#666', maxRotation:0, autoSkip:false,
+            callback: function(val, idx) {
+              const d = parseDate(labels[idx]);
+              if (!d || d.getDate() !== 1) return '';
+              const narrow = this.chart.width < 500;
+              if (narrow && d.getMonth() % 2 !== 0) return '';
+              return d.toLocaleDateString('en-GB', { month:'short' });
+            },
+          },
         },
         y: {
           grid: { color:'rgba(255,255,255,0.04)' },
           ticks: {
             color: '#666',
-            callback: v => v >= 1000 ? (v/1000).toFixed(0)+'k' : v,
+            maxTicksLimit: 7,
+            callback: v => v.toLocaleString('en-GB'),
           },
-          min: 0,
+          beginAtZero: true,
         }
       }
     }
