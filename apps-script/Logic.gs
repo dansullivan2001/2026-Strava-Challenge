@@ -337,7 +337,15 @@ function buildEmail(stats, cel, opts) {
   } else {
     paceLine = 'The group is <strong>' + fmt1_(Math.abs(stats.diffKm)) + ' km</strong> ' + (ahead ? 'ahead of' : 'behind') + ' pace.';
   }
-  const landmark = currentLandmark_(opts.landmarks, opts.routeBaseKm, stats.groupTarget, stats.groupTotal);
+  // The stretch goal is one more stop after the finish line, as on the dashboard.
+  const stretchReached = !!stats.stretchTarget && stats.groupTotal >= stats.stretchTarget;
+  const landmark = stretchReached
+    ? { name: 'the stretch goal', emoji: '🚀' }
+    : currentLandmark_(opts.landmarks, opts.routeBaseKm, stats.groupTarget, stats.groupTotal);
+  const nextStop = onStretch && !stretchReached
+    ? '<p style="font-size:13px;color:#444;margin:6px 0 0;">Next stop: <strong>' + fmtInt_(stats.stretchTarget - stats.groupTotal) +
+      ' km</strong> to the stretch goal 🚀</p>'
+    : '';
   parts.push(
     '<div style="' + box + 'padding:25px;background-color:#fcfcfc;">' +
     '<h2 style="color:#333;margin-top:0;margin-bottom:8px;">' +
@@ -347,6 +355,7 @@ function buildEmail(stats, cel, opts) {
     progressBar_(stats.pctOfYear, goalKm > 0 ? (stats.groupTotal / goalKm) * 100 : 0) +
     '<div style="margin-top:25px;padding:15px;border:1px dashed #ddd;border-radius:8px;text-align:center;background-color:#fff;">' +
     '<p style="font-size:14px;color:#444;margin:0;">📍 Virtual location: <strong>Passed ' + esc_(landmark.name) + ' ' + landmark.emoji + '</strong></p>' +
+    nextStop +
     '<p style="font-size:11px;color:#999;margin-top:4px;margin-bottom:12px;">Tracking the journey from the North Pole to the Equator.</p>' +
     '<a href="' + esc_(opts.dashboardUrl) + '" style="display:inline-block;padding:10px 20px;background-color:#FC4C02;color:#ffffff;text-decoration:none;border-radius:5px;font-weight:bold;font-size:13px;">View detailed stats &amp; dashboard →</a>' +
     '</div></div>');

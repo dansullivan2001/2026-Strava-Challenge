@@ -199,6 +199,7 @@ test('stretch goal: tracked after the group target, km a day, celebrated once, f
   let s = L('computeStats')(acts(9000), five, o);
   assert.strictEqual(s.stretchTarget, 11000);
   assert.ok(mail(s, []).html.includes('Road to 10,130 km'));
+  assert.ok(!mail(s, []).html.includes('Next stop'));
   assert.ok(!mail(s, []).html.includes('Stretch goal'));
 
   // Past the group target: 17 days left after 14 Dec, 340 km to go = 20 km a day
@@ -209,6 +210,8 @@ test('stretch goal: tracked after the group target, km a day, celebrated once, f
   assert.ok(m.html.includes('340.0 km</strong> to go'));
   assert.ok(m.html.includes('20.0 km a day'));
   assert.ok(m.html.includes('10,130 km group target was reached on 1 Dec'));
+  assert.ok(m.html.includes('Passed the finish line'));
+  assert.ok(m.html.includes('Next stop: <strong>340 km</strong> to the stretch goal 🚀'));
   assert.strictEqual(L('decideCelebrations')(s, done).stretch, false);
 
   // Reached: celebrated once
@@ -219,6 +222,8 @@ test('stretch goal: tracked after the group target, km a day, celebrated once, f
   m = mail(s, done);
   assert.ok(/Stretch goal smashed! 11,050 km/.test(m.subject));
   assert.ok(m.html.includes('reached on 1 Dec!'));
+  assert.ok(m.html.includes('Passed the stretch goal 🚀'));
+  assert.ok(!m.html.includes('Next stop'));
   assert.strictEqual(L('decideCelebrations')(s, done.concat(c.flagsToSet)).stretch, false);
 
   // Year over and short
