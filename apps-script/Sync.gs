@@ -46,15 +46,28 @@ function appendRows_(sheet, rows) {
   let last = ids.length;
   while (last > 1 && ids[last - 1][0] === '') last--;
   const start = last + 1;
+  const short = start + rows.length - 1 - sheet.getMaxRows();
+  if (short > 0) sheet.insertRowsAfter(sheet.getMaxRows(), short);
+
+  // A leading apostrophe stores text literally, so a title such as "=1+1" cannot become a formula
+  // in a publicly readable sheet. Dates are real date cells: the column is date-typed, and the
+  // dashboard's CSV export blanks values of another type.
+  const text = v => "'" + String(v == null ? '' : v);
   const tz = spreadsheet_().getSpreadsheetTimeZone();
-  const values = rows.map(r => r.slice(0, 6).concat([Utilities.parseDate(r[6], tz, 'yyyy-MM-dd')]));
-  // Text columns are formatted as plain text first, so a name such as "=1+1"
-  // cannot become a formula in a publicly readable sheet. Dates must be real date cells: the
-  // column is date-typed, and the dashboard's CSV export blanks values of another type.
-  sheet.getRange(start, 1, rows.length, 1).setNumberFormat('@');
-  sheet.getRange(start, 3, rows.length, 2).setNumberFormat('@');
-  sheet.getRange(start, 7, rows.length, 1).setNumberFormat('yyyy-mm-dd');
+  const values = rows.map(r => [
+    text(r[0]), r[1], text(r[2]), text(r[3]), r[4], r[5], Utilities.parseDate(r[6], tz, 'yyyy-MM-dd'),
+  ]);
   sheet.getRange(start, 1, rows.length, 7).setValues(values);
+  SpreadsheetApp.flush(); // surface any write error here, inside the caller's error handling
+
+  // Typed table columns reject format changes and already show dates correctly. A plain sheet
+  // needs this so the dashboard receives yyyy-mm-dd.
+  try {
+    sheet.getRange(start, 7, rows.length, 1).setNumberFormat('yyyy-mm-dd');
+    SpreadsheetApp.flush();
+  } catch (err) {
+    console.log('Date format left to the column type: ' + err.message);
+  }
 }
 
 /** Public mirror of non-secret challenge settings, for the dashboard. */
