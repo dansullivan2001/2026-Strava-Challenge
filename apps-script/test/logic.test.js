@@ -187,6 +187,51 @@ test('distance race: finishers only, ranked, gaps, movement, lead change, final'
   assert.ok(!L('buildEmail')(s, L('decideCelebrations')(s, []), emailOpts).html.includes('Race for the most km'));
 });
 
+test('stretch goal: tracked after the group target, km a day, celebrated once, final', () => {
+  const five = ['A', 'B', 'C', 'D', 'E'].map((n, i) => ({ id: String(i), name: n }));
+  const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2026km Challenge' };
+  const o = { year: 2026, today: '2026-12-14', includedTypes: ['run'], individualTarget: 2026, stretchTarget: 11000 };
+  const acts = km => five.map(a => ({ athlete: a.name, type: 'Run', distance: km / 5, date: '2026-12-01' }));
+  const done = [L('flagGroup_')(2026)].concat(five.map(a => L('flagAthlete_')(a.name, 2026)));
+  const mail = (s, flags) => L('buildEmail')(s, L('decideCelebrations')(s, flags), emailOpts);
+
+  // Below the group target: stretch goal not shown yet
+  let s = L('computeStats')(acts(9000), five, o);
+  assert.strictEqual(s.stretchTarget, 11000);
+  assert.ok(mail(s, []).html.includes('Road to 10,130 km'));
+  assert.ok(!mail(s, []).html.includes('Stretch goal'));
+
+  // Past the group target: 17 days left after 14 Dec, 340 km to go = 20 km a day
+  s = L('computeStats')(acts(10660), five, o);
+  assert.strictEqual(s.daysLeft, 17);
+  let m = mail(s, done);
+  assert.ok(m.html.includes('🚀 Stretch goal: 11,000 km'));
+  assert.ok(m.html.includes('340.0 km</strong> to go'));
+  assert.ok(m.html.includes('20.0 km a day'));
+  assert.ok(m.html.includes('10,130 km group target was reached on 1 Dec'));
+  assert.strictEqual(L('decideCelebrations')(s, done).stretch, false);
+
+  // Reached: celebrated once
+  s = L('computeStats')(acts(11050), five, o);
+  const c = L('decideCelebrations')(s, done);
+  assert.strictEqual(c.stretch, true);
+  assert.ok(c.flagsToSet.includes('celebrated:stretch:2026'));
+  m = mail(s, done);
+  assert.ok(/Stretch goal smashed! 11,050 km/.test(m.subject));
+  assert.ok(m.html.includes('reached on 1 Dec!'));
+  assert.strictEqual(L('decideCelebrations')(s, done.concat(c.flagsToSet)).stretch, false);
+
+  // Year over and short
+  s = L('computeStats')(acts(10900), five, Object.assign({}, o, { today: '2027-01-03' }));
+  assert.strictEqual(s.daysLeft, 0);
+  assert.ok(mail(s, done).html.includes('finished <strong>100.0 km</strong> short'));
+
+  // A stretch goal not above the group target is ignored
+  s = L('computeStats')(acts(10660), five, Object.assign({}, o, { stretchTarget: 10000 }));
+  assert.strictEqual(s.stretchTarget, 0);
+  assert.ok(!mail(s, done).html.includes('Stretch goal'));
+});
+
 test('activity types match the dashboard', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const list = vm.runInNewContext(html.match(/const INCL_TYPES = (\[[\s\S]*?\]);/)[1]);

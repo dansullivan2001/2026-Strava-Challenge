@@ -12,6 +12,9 @@ const CONFIG = {
   // Group target = number of registered athletes x this.
   INDIVIDUAL_TARGET_KM: YEAR,
 
+  // Optional group stretch goal per year, shown once the group target is reached.
+  STRETCH_TARGETS_KM: { 2026: 11000 },
+
   CHALLENGE_NAME: YEAR + 'km Challenge',
   DASHBOARD_URL: 'https://dansullivan2001.github.io/2026-Strava-Challenge/',
 

@@ -41,6 +41,7 @@ function runWeekly_(testOnly) {
       today: todayIso_(),
       includedTypes: CONFIG.INCLUDED_TYPES,
       individualTarget: CONFIG.INDIVIDUAL_TARGET_KM,
+      stretchTarget: CONFIG.STRETCH_TARGETS_KM[CONFIG.YEAR] || 0,
     });
   const cel = decideCelebrations(stats, celebratedFlags_());
   const mail = buildEmail(stats, cel, {

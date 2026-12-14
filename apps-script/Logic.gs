@@ -53,6 +53,8 @@ function fmt1_(n) { return n.toFixed(1); }
 
 function flagGroup_(year) { return 'celebrated:group:' + year; }
 
+function flagStretch_(year) { return 'celebrated:stretch:' + year; }
+
 function flagAthlete_(name, year) { return 'celebrated:athlete:' + name + ':' + year; }
 
 /** The existing spelling of a name, ignoring case and extra spaces; otherwise the name as typed. */
@@ -75,7 +77,7 @@ function reachedOn_(list, target) {
 /**
  * activities: [{ athlete (name), type, distance (km), date }]
  * athletes:   [{ id, name }]  (names must be unique)
- * opts:       { year, today, includedTypes, individualTarget }
+ * opts:       { year, today, includedTypes, individualTarget, stretchTarget (optional, 0 = none) }
  */
 function computeStats(activities, athletes, opts) {
   const weekStart = mondayOf_(opts.today);
@@ -119,6 +121,9 @@ function computeStats(activities, athletes, opts) {
   const ty = Number(opts.today.slice(0, 4));
   const pctOfYear = ty > opts.year ? 1 : ty < opts.year ? 0 : dayOfYear_(opts.today) / daysInYear_(opts.year);
   const expectedKm = groupTarget * pctOfYear;
+  // Only a goal beyond the group target counts as a stretch goal.
+  const stretchTarget = opts.stretchTarget > groupTarget ? opts.stretchTarget : 0;
+  const daysLeft = ty > opts.year ? 0 : ty < opts.year ? daysInYear_(opts.year) : daysInYear_(opts.year) - dayOfYear_(opts.today);
 
   const list = Array.from(per.values());
   list.forEach(s => {
@@ -142,6 +147,9 @@ function computeStats(activities, athletes, opts) {
     pctOfYear: pctOfYear,
     pctOfGoal: groupTarget > 0 ? (groupTotal / groupTarget) * 100 : 0,
     groupReachedOn: groupTarget > 0 ? reachedOn_(eligible, groupTarget) : null,
+    stretchTarget: stretchTarget,
+    stretchReachedOn: stretchTarget ? reachedOn_(eligible, stretchTarget) : null,
+    daysLeft: daysLeft, // whole days of the year after today
   };
 }
 
@@ -151,9 +159,11 @@ function decideCelebrations(stats, flagKeys) {
   const athletes = stats.athletes.filter(s =>
     s.ytd >= stats.individualTarget && !done.has(flagAthlete_(s.name, stats.year)));
   const group = stats.groupTarget > 0 && stats.groupTotal >= stats.groupTarget && !done.has(flagGroup_(stats.year));
+  const stretch = !!stats.stretchTarget && stats.groupTotal >= stats.stretchTarget && !done.has(flagStretch_(stats.year));
   const flagsToSet = athletes.map(s => flagAthlete_(s.name, stats.year));
   if (group) flagsToSet.push(flagGroup_(stats.year));
-  return { group: group, athletes: athletes, flagsToSet: flagsToSet };
+  if (stretch) flagsToSet.push(flagStretch_(stats.year));
+  return { group: group, stretch: stretch, athletes: athletes, flagsToSet: flagsToSet };
 }
 
 /**
@@ -190,9 +200,9 @@ function currentLandmark_(landmarks, baseKm, groupTarget, groupTotal) {
 
 // ── Email ────────────────────────────────────────────────────────────────
 
-function progressBar_(stats) {
-  const targetPct = parseFloat((stats.pctOfYear * 100).toFixed(2));
-  const progressPct = parseFloat(Math.min(stats.pctOfGoal, 100).toFixed(2));
+function progressBar_(pctOfYear, pctOfGoal) {
+  const targetPct = parseFloat((pctOfYear * 100).toFixed(2));
+  const progressPct = parseFloat(Math.min(pctOfGoal, 100).toFixed(2));
   const cell = (w, bg) => '<td width="' + w + '%" bgcolor="' + bg + '" style="height:24px;"></td>';
   const marker = '<td width="3" bgcolor="#000000" style="height:24px;min-width:3px;"></td>';
   let cells;
@@ -229,6 +239,17 @@ function buildEmail(stats, cel, opts) {
       '<p style="font-size:18px;margin:0;">Together you have covered <strong>' + fmtInt_(stats.groupTotal) +
       ' km</strong>, beating the ' + target + ' km target' +
       (stats.groupReachedOn ? ' on ' + fmtDay_(stats.groupReachedOn) : '') + '.</p></div>');
+  }
+
+  // Stretch goal celebration
+  if (cel.stretch) {
+    parts.push(
+      '<div style="' + box + 'background:#FC4C02;color:#ffffff;padding:28px;text-align:center;border:0;">' +
+      '<div style="font-size:48px;">🚀🎉🚀</div>' +
+      '<h1 style="margin:8px 0;">Stretch goal smashed!</h1>' +
+      '<p style="font-size:18px;margin:0;">Together you have covered <strong>' + fmtInt_(stats.groupTotal) +
+      ' km</strong>, beating the ' + fmtInt_(stats.stretchTarget) + ' km stretch goal' +
+      (stats.stretchReachedOn ? ' on ' + fmtDay_(stats.stretchReachedOn) : '') + '.</p></div>');
   }
 
   // Individual celebrations
@@ -290,19 +311,40 @@ function buildEmail(stats, cel, opts) {
     parts.push(html);
   }
 
-  // Year to date vs pace
-  const ahead = stats.diffKm >= 0;
+  // Year to date vs pace; once the group target is reached, against the stretch goal if there is one
+  const onStretch = !!stats.stretchTarget && stats.groupTotal >= stats.groupTarget;
+  const goalKm = onStretch ? stats.stretchTarget : stats.groupTarget;
+  const diffKm = onStretch ? stats.groupTotal - stats.stretchTarget * stats.pctOfYear : stats.diffKm;
+  const ahead = diffKm >= 0;
   const arrow = ahead ? '<span style="color:#4CAF50;">▲</span>' : '<span style="color:#F44336;">▼</span>';
-  const paceLine = stats.groupTotal >= stats.groupTarget
-    ? 'The group has reached its <strong>' + target + ' km</strong> target.'
-    : 'The group is <strong>' + fmt1_(Math.abs(stats.diffKm)) + ' km</strong> ' + (ahead ? 'ahead of' : 'behind') + ' pace.';
+  let paceLine;
+  if (onStretch) {
+    const toGo = stats.stretchTarget - stats.groupTotal;
+    const stretchKm = '<strong>' + fmtInt_(stats.stretchTarget) + ' km</strong>';
+    if (toGo <= 0) {
+      paceLine = 'Stretch goal of ' + stretchKm + ' reached' + (stats.stretchReachedOn ? ' on ' + fmtDay_(stats.stretchReachedOn) : '') + '!';
+    } else if (stats.daysLeft <= 0) {
+      paceLine = 'The group finished <strong>' + fmt1_(toGo) + ' km</strong> short of the ' + stretchKm + ' stretch goal.';
+    } else {
+      paceLine = '<strong>' + fmt1_(toGo) + ' km</strong> to go to the ' + stretchKm + ' stretch goal: about <strong>' +
+        fmt1_(toGo / stats.daysLeft) + ' km a day</strong> between you for the last ' + stats.daysLeft +
+        (stats.daysLeft === 1 ? ' day' : ' days') + ' of ' + stats.year + '.';
+    }
+    paceLine += '<br><span style="font-size:12px;color:#999;">The ' + target + ' km group target was reached' +
+      (stats.groupReachedOn ? ' on ' + fmtDay_(stats.groupReachedOn) : '') + '.</span>';
+  } else if (stats.groupTotal >= stats.groupTarget) {
+    paceLine = 'The group has reached its <strong>' + target + ' km</strong> target.';
+  } else {
+    paceLine = 'The group is <strong>' + fmt1_(Math.abs(stats.diffKm)) + ' km</strong> ' + (ahead ? 'ahead of' : 'behind') + ' pace.';
+  }
   const landmark = currentLandmark_(opts.landmarks, opts.routeBaseKm, stats.groupTarget, stats.groupTotal);
   parts.push(
     '<div style="' + box + 'padding:25px;background-color:#fcfcfc;">' +
-    '<h2 style="color:#333;margin-top:0;margin-bottom:8px;">Road to ' + target + ' km</h2>' +
+    '<h2 style="color:#333;margin-top:0;margin-bottom:8px;">' +
+    (onStretch ? '🚀 Stretch goal: ' + fmtInt_(goalKm) + ' km' : 'Road to ' + target + ' km') + '</h2>' +
     '<div style="font-size:36px;font-weight:bold;margin:5px 0;color:#111;">' + fmtInt_(stats.groupTotal) + ' km ' + arrow + '</div>' +
     '<p style="font-size:15px;color:#666;margin-bottom:25px;">' + paceLine + '</p>' +
-    progressBar_(stats) +
+    progressBar_(stats.pctOfYear, goalKm > 0 ? (stats.groupTotal / goalKm) * 100 : 0) +
     '<div style="margin-top:25px;padding:15px;border:1px dashed #ddd;border-radius:8px;text-align:center;background-color:#fff;">' +
     '<p style="font-size:14px;color:#444;margin:0;">📍 Virtual location: <strong>Passed ' + esc_(landmark.name) + ' ' + landmark.emoji + '</strong></p>' +
     '<p style="font-size:11px;color:#999;margin-top:4px;margin-bottom:12px;">Tracking the journey from the North Pole to the Equator.</p>' +
@@ -312,6 +354,8 @@ function buildEmail(stats, cel, opts) {
   let subject;
   if (cel.group) {
     subject = '🎉 Challenge complete! ' + fmtInt_(stats.groupTotal) + ' km';
+  } else if (cel.stretch) {
+    subject = '🚀 Stretch goal smashed! ' + fmtInt_(stats.groupTotal) + ' km';
   } else if (cel.athletes.length) {
     subject = '🏅 ' + cel.athletes.map(s => s.name).join(' & ') + ' reached ' + indTarget + ' km';
   } else if (race.length && final) {
