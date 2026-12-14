@@ -486,9 +486,11 @@ const INCL_TYPES = [
   // Not on Strava's published list, but Strava's totals match the sheet only when it counts
   'tennis',
 ];
-const YEAR       = new Date().getFullYear();
+const YEAR       = 2026;
 const YEAR_START = new Date(YEAR, 0, 1);
 const YEAR_END   = new Date(YEAR, 11, 31, 23, 59, 59);
+// "Today" for the figures: stops at the end of the challenge year.
+const NOW        = new Date(Math.min(Date.now(), YEAR_END.getTime()));
 
 // Milestones: km from North Pole (90°N) southward. 1° lat ≈ 111 km.
 const MILESTONES = [
@@ -651,7 +653,7 @@ const filtered = key => {
 };
 
 const weekActivities = acts => {
-  const mon = getMonday(new Date());
+  const mon = getMonday(NOW);
   const sun = new Date(mon); sun.setDate(mon.getDate()+6); sun.setHours(23,59,59,999);
   return acts.filter(a => { const d = parseDate(a.date); return d >= mon && d <= sun; });
 };
@@ -663,7 +665,7 @@ function renderStats(key) {
   const acts    = filtered(key);
   const isGroup = key === 'group';
   const tgt     = isGroup ? GROUP_TGT : IND_TGT;
-  const now     = new Date();
+  const now     = NOW;
   const total   = totalKm(acts);
   const tgtNow  = linearTarget(now, tgt);
   const diff    = total - tgtNow;
@@ -767,7 +769,7 @@ function renderChart(key) {
   const dailyMap = {};
   acts.forEach(a => { dailyMap[a.date] = (dailyMap[a.date]||0) + a.distance; });
 
-  const today   = new Date(); today.setHours(23,59,59,999);
+  const today   = new Date(NOW); today.setHours(23,59,59,999);
   const labels  = [], actData = [], tgtData = [];
   let cum = 0;
   for (let d = new Date(YEAR_START); d <= today; d.setDate(d.getDate()+1)) {
@@ -870,7 +872,7 @@ function renderChart(key) {
 // ─────────────────────────────────────────
 function renderLeaderboard(key) {
   const isGroup = key === 'group';
-  const mon = getMonday(new Date());
+  const mon = getMonday(NOW);
   const sun = new Date(mon); sun.setDate(mon.getDate()+6); sun.setHours(23,59,59,999);
   const weeklyTgt = IND_TGT / 52;
   const elig = activities.filter(isEligible);
@@ -972,7 +974,7 @@ function renderTracker() {
 // RENDER: WEEKLY PACE
 // ─────────────────────────────────────────
 function renderPace() {
-  const mon = getMonday(new Date());
+  const mon = getMonday(NOW);
   const sun = new Date(mon); sun.setDate(mon.getDate()+6); sun.setHours(23,59,59,999);
   const elig = activities.filter(isEligible);
   const weeklyTgt = IND_TGT / 52;
