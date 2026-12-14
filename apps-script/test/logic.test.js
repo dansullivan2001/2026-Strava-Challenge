@@ -28,7 +28,7 @@ test('dayOfYear_ and daysInYear_', () => {
 });
 
 const athletes = [{ id: '1', name: 'Ann' }, { id: '2', name: 'Bob' }];
-const baseOpts = { year: 2027, today: '2027-03-14', excludedTypes: ['walk', 'hike'], individualTarget: 2027 };
+const baseOpts = { year: 2027, today: '2027-03-14', includedTypes: ['run', 'ride'], individualTarget: 2027 };
 
 test('computeStats: totals, exclusions, year filter, week window, group target', () => {
   const acts = [
@@ -80,7 +80,7 @@ test('reachedOn dates and celebrations fire once', () => {
 test('group celebration at 5 x year, once only', () => {
   const five = ['A', 'B', 'C', 'D', 'E'].map((n, i) => ({ id: String(i), name: n }));
   const acts = five.map((a, i) => ({ athlete: a.name, type: 'Run', distance: 2027, date: '2027-0' + (i + 1) + '-01' }));
-  const o = { year: 2027, today: '2027-12-20', excludedTypes: [], individualTarget: 2027 };
+  const o = { year: 2027, today: '2027-12-20', includedTypes: ['run', 'ride'], individualTarget: 2027 };
   const s = L('computeStats')(acts, five, o);
   assert.strictEqual(s.groupTarget, 10135);
   assert.strictEqual(s.groupTotal, 10135);
@@ -101,7 +101,7 @@ test('landmark scales with the group target', () => {
 test('buildEmail: variants, escaping, subjects', () => {
   const five = ['A', 'B', 'C', 'D', 'E'].map((n, i) => ({ id: String(i), name: n }));
   const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2027km Challenge' };
-  const o = { year: 2027, today: '2027-12-20', excludedTypes: [], individualTarget: 2027 };
+  const o = { year: 2027, today: '2027-12-20', includedTypes: ['run', 'ride'], individualTarget: 2027 };
 
   // normal week
   let s = L('computeStats')([{ athlete: 'A', type: 'Run', distance: 12, date: '2027-12-19' }], five, o);
@@ -138,6 +138,12 @@ test('headcount includes people not yet rejoined; names match the sheet', () => 
   assert.strictEqual(L('decideCelebrations')(s, []).group, false);
   assert.strictEqual(L('canonicalName_')(' ben  toogood ', ['Ben Toogood']), 'Ben Toogood');
   assert.strictEqual(L('canonicalName_')('New Person', ['Ben Toogood']), 'New Person');
+});
+
+test('activity types match the dashboard', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+  const list = vm.runInNewContext(html.match(/const INCL_TYPES = (\[[\s\S]*?\]);/)[1]);
+  assert.deepStrictEqual(Array.from(CONFIG.INCLUDED_TYPES), Array.from(list));
 });
 
 console.log('\n' + passed + ' tests passed');

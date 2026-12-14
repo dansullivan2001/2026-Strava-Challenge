@@ -39,7 +39,7 @@ function runWeekly_(testOnly) {
     {
       year: CONFIG.YEAR,
       today: todayIso_(),
-      excludedTypes: CONFIG.EXCLUDED_TYPES,
+      includedTypes: CONFIG.INCLUDED_TYPES,
       individualTarget: CONFIG.INDIVIDUAL_TARGET_KM,
     });
   const cel = decideCelebrations(stats, celebratedFlags_());

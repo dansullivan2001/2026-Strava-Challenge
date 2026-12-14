@@ -24,6 +24,7 @@ Private data (Strava tokens, emails, secrets, celebration flags) is in **Script 
    | `STRAVA_CLIENT_SECRET` | from Strava API settings |
    | `STRAVA_REDIRECT_URI` | `https://stride-pink.vercel.app/challenge-callback` |
    | `INVITE_KEY` | a long random string (anyone with the invite link has it) |
+   | `WEB_APP_URL` | the `/exec` URL from step 5, used for the invite link in logs and error emails |
 
 5. **Deploy**: *Deploy → New deployment → Web app*, execute as **Me**, access **Anyone**. Copy the `/exec` URL.
 6. **Vercel (RunCoach project)**: add the route from `vercel/` (pick the variant for your framework), set env var `CHALLENGE_APPS_SCRIPT_URL` to the `/exec` URL, redeploy. **Do not change the Strava callback domain** (`stride-pink.vercel.app` stays). Easiest: give Claude Code in the RunCoach repo the prompt in `vercel/RUNCOACH-CLAUDE-CODE-PROMPT.md`; it adds the route, checks the middleware and documents it in `CLAUDE.md`.

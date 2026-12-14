@@ -75,7 +75,7 @@ function reachedOn_(list, target) {
 /**
  * activities: [{ athlete (name), type, distance (km), date }]
  * athletes:   [{ id, name }]  (names must be unique)
- * opts:       { year, today, excludedTypes, individualTarget }
+ * opts:       { year, today, includedTypes, individualTarget }
  */
 function computeStats(activities, athletes, opts) {
   const weekStart = mondayOf_(opts.today);
@@ -99,7 +99,7 @@ function computeStats(activities, athletes, opts) {
   let groupTotal = 0;
   activities.forEach(act => {
     if (!act.date || act.date.slice(0, 4) !== String(opts.year)) return;
-    if (opts.excludedTypes.indexOf(String(act.type || '').toLowerCase()) !== -1) return;
+    if (opts.includedTypes.indexOf(String(act.type || '').toLowerCase()) === -1) return;
     const km = Number(act.distance) || 0;
     if (km <= 0) return;
     groupTotal += km;

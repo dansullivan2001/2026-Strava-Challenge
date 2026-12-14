@@ -15,8 +15,18 @@ const CONFIG = {
   CHALLENGE_NAME: YEAR + 'km Challenge',
   DASHBOARD_URL: 'https://dansullivan2001.github.io/2026-Strava-Challenge/',
 
-  // Lower-case. Matches the dashboard's exclusions.
-  EXCLUDED_TYPES: ['walk', 'hike', 'walking', 'hiking'],
+  // Only these types count. Keep identical to INCL_TYPES in index.html (a test checks).
+  INCLUDED_TYPES: [
+    // Strava's qualifying list
+    'alpineski','backcountryski','canoeing','crossfit','ebikeride','elliptical','soccer','golf',
+    'handcycle','iceskate','inlineskate','kayaking','kitesurf','nordicski','ride','rollerski',
+    'rowing','run','sail','skateboard','snowboard','snowshoe','standuppaddling','surfing','swim',
+    'velomobile','virtualride','virtualrun','wheelchair','windsurf','workout',
+    // Strava sub-types that count under their parent type
+    'trailrun','mountainbikeride','gravelride','emountainbikeride',
+    // Not on Strava's published list, but Strava's totals match the sheet only when it counts
+    'tennis',
+  ],
 
   ACTIVITIES_SHEET: 'Activities',
   CHALLENGE_SHEET: 'Challenge',

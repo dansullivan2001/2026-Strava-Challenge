@@ -102,6 +102,8 @@ function syncAthletes_(athletes, afterEpoch) {
       try {
         const token = refreshAccessToken_(athlete);
         fetchActivities_(token, afterEpoch, yearEndEpoch_()).forEach(act => {
+          // A grant shared with another use of this Strava app can be wider than we ask for.
+          if (act.private || act.visibility === 'only_me') return;
           const row = activityRow_(athlete, act);
           if (row[6].slice(0, 4) !== String(CONFIG.YEAR)) return;
           const id = String(act.id);

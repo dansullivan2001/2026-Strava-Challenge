@@ -57,5 +57,7 @@ function alertOwner_(subject, body) {
 }
 
 function inviteUrl_() {
-  return ScriptApp.getService().getUrl() + '?key=' + encodeURIComponent(props_().getProperty('INVITE_KEY') || '');
+  // getUrl() can return the owner-only /dev address, so prefer the deployed /exec URL if set.
+  const base = props_().getProperty('WEB_APP_URL') || ScriptApp.getService().getUrl();
+  return base + '?key=' + encodeURIComponent(props_().getProperty('INVITE_KEY') || '');
 }
