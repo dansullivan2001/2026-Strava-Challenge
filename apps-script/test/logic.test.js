@@ -140,6 +140,53 @@ test('headcount includes people not yet rejoined; names match the sheet', () => 
   assert.strictEqual(L('canonicalName_')('New Person', ['Ben Toogood']), 'New Person');
 });
 
+test('distance race: finishers only, ranked, gaps, movement, lead change, final', () => {
+  const five = ['A', 'B', 'C', 'D', 'E'].map((n, i) => ({ id: String(i), name: n }));
+  const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2026km Challenge' };
+  const o = { year: 2026, today: '2026-12-20', includedTypes: ['run', 'ride'], individualTarget: 2026 };
+  const base = [
+    { athlete: 'A', type: 'Run', distance: 2500, date: '2026-11-01' },
+    { athlete: 'B', type: 'Run', distance: 2400, date: '2026-11-01' },
+    { athlete: 'C', type: 'Run', distance: 2100, date: '2026-11-01' },
+    { athlete: 'D', type: 'Run', distance: 1900, date: '2026-11-01' }, // not past the target
+  ];
+  const run = (extra, today) => {
+    const s = L('computeStats')(base.concat(extra), five, Object.assign({}, o, today ? { today } : {}));
+    // These targets were already celebrated, so the subject is free for the race.
+    const flags = ['A', 'B', 'C', 'D', 'E'].map(n => L('flagAthlete_')(n, 2026));
+    return { s, race: L('distanceRace_')(s), m: L('buildEmail')(s, L('decideCelebrations')(s, flags), emailOpts) };
+  };
+
+  // B overtakes A this week
+  let r = run([{ athlete: 'B', type: 'Ride', distance: 150, date: '2026-12-16' }]);
+  assert.deepStrictEqual(Array.from(r.race, x => x.name), ['B', 'A', 'C']);
+  assert.strictEqual(r.race[1].gap, 50);
+  assert.strictEqual(r.race[0].move, 1);
+  assert.strictEqual(r.race[1].move, -1);
+  assert.strictEqual(r.race[2].move, 0);
+  assert.ok(r.m.html.includes('Race for the most km in 2026'));
+  assert.ok(r.m.html.includes('50.0 km behind'));
+  assert.ok(!/>D</.test(r.m.html.split('Race for the most km')[1]));
+  assert.strictEqual(r.m.subject, '👑 B takes the lead in the distance race');
+
+  // No lead change: ordinary subject. D crosses the target this week and enters as NEW.
+  r = run([{ athlete: 'D', type: 'Run', distance: 200, date: '2026-12-15' }]);
+  assert.deepStrictEqual(Array.from(r.race, x => x.name), ['A', 'B', 'C', 'D']);
+  assert.strictEqual(r.race[3].move, null);
+  assert.ok(r.m.html.includes('NEW'));
+  assert.ok(/weekly summary/.test(r.m.subject));
+
+  // Final email of the year
+  r = run([], '2027-01-03');
+  assert.ok(r.m.html.includes('Final standings: most km in 2026'));
+  assert.strictEqual(r.m.subject, '👑 A wins the 2026 distance race with 2,500 km');
+
+  // Fewer than two finishers: no race section
+  const s = L('computeStats')([{ athlete: 'A', type: 'Run', distance: 2500, date: '2026-11-01' }], five, o);
+  assert.strictEqual(L('distanceRace_')(s).length, 0);
+  assert.ok(!L('buildEmail')(s, L('decideCelebrations')(s, []), emailOpts).html.includes('Race for the most km'));
+});
+
 test('activity types match the dashboard', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const list = vm.runInNewContext(html.match(/const INCL_TYPES = (\[[\s\S]*?\]);/)[1]);

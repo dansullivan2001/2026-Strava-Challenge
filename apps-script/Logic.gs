@@ -84,7 +84,7 @@ function computeStats(activities, athletes, opts) {
   const per = new Map();
   athletes.forEach(a => {
     byName.set(a.name, a.id);
-    per.set(a.id, { id: a.id, name: a.name, ytd: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
+    per.set(a.id, { id: a.id, name: a.name, ytd: 0, ytdBeforeWeek: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
   });
 
   // People with activities this year who have not (re)joined still count towards the headcount.
@@ -92,7 +92,7 @@ function computeStats(activities, athletes, opts) {
     if (!act.athlete || !act.date || act.date.slice(0, 4) !== String(opts.year) || byName.has(act.athlete)) return;
     const id = 'sheet:' + act.athlete;
     byName.set(act.athlete, id);
-    per.set(id, { id: id, name: act.athlete, ytd: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
+    per.set(id, { id: id, name: act.athlete, ytd: 0, ytdBeforeWeek: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
   });
 
   const eligible = [];
@@ -108,6 +108,7 @@ function computeStats(activities, athletes, opts) {
     if (id === undefined) return;
     const s = per.get(id);
     s.ytd += km;
+    if (act.date < weekStart) s.ytdBeforeWeek += km;
     if (!s.lastDate || act.date > s.lastDate) s.lastDate = act.date;
     if (act.date >= weekStart && act.date <= weekEnd) { s.weekKm += km; s.weekCount++; }
   });
@@ -153,6 +154,31 @@ function decideCelebrations(stats, flagKeys) {
   const flagsToSet = athletes.map(s => flagAthlete_(s.name, stats.year));
   if (group) flagsToSet.push(flagGroup_(stats.year));
   return { group: group, athletes: athletes, flagsToSet: flagsToSet };
+}
+
+/**
+ * The race for the most km among those who have reached the individual target.
+ * Returns [] unless at least two have. Each entry: { name, ytd, weekKm, rank, gap, move }
+ * where gap = km behind the leader and move = places gained this week (null if new to the race).
+ */
+function distanceRace_(stats) {
+  const byKm = key => (a, b) => b[key] - a[key] || a.name.localeCompare(b.name);
+  const finishers = stats.athletes.filter(s => s.reachedOn);
+  if (finishers.length < 2) return [];
+  const before = finishers.filter(s => s.ytdBeforeWeek >= stats.individualTarget).sort(byKm('ytdBeforeWeek'));
+  const now = finishers.slice().sort(byKm('ytd'));
+  return now.map((s, i) => {
+    const prev = before.indexOf(s);
+    return {
+      name: s.name,
+      ytd: s.ytd,
+      weekKm: s.weekKm,
+      rank: i + 1,
+      gap: now[0].ytd - s.ytd,
+      move: prev === -1 ? null : prev - i,
+      ledBefore: prev === 0,
+    };
+  });
 }
 
 function currentLandmark_(landmarks, baseKm, groupTarget, groupTotal) {
@@ -230,6 +256,40 @@ function buildEmail(stats, cel, opts) {
   weekly += '</table></div>';
   parts.push(weekly);
 
+  // Race for the most km, among those who have reached the individual target
+  const race = distanceRace_(stats);
+  const final = Number(stats.today.slice(0, 4)) > stats.year;
+  if (race.length) {
+    const leader = race[0];
+    const moveCell = r => {
+      if (r.move === null) return '<span style="color:#FC4C02;font-size:11px;font-weight:bold;">NEW</span>';
+      if (r.move > 0) return '<span style="color:#4CAF50;">▲' + r.move + '</span>';
+      if (r.move < 0) return '<span style="color:#F44336;">▼' + (-r.move) + '</span>';
+      return '<span style="color:#bbb;">–</span>';
+    };
+    const medals = ['🥇', '🥈', '🥉'];
+    let html = '<div style="' + box + 'padding:20px;border:2px solid #FC4C02;">' +
+      '<h2 style="color:#FC4C02;margin-top:0;margin-bottom:4px;">' +
+      (final ? '👑 Final standings: most km in ' + stats.year : '👑 Race for the most km in ' + stats.year) + '</h2>' +
+      '<p style="color:#999;font-size:12px;margin:0 0 10px;">' +
+      (final
+        ? esc_(leader.name) + ' is the ' + stats.year + ' distance champion.'
+        : 'Everyone past ' + indTarget + ' km, ranked by distance this year.') + '</p>' +
+      '<table style="width:100%;border-collapse:collapse;">';
+    race.forEach(r => {
+      html += '<tr style="border-bottom:1px solid #eee;">' +
+        '<td style="padding:10px 5px;width:28px;">' + (medals[r.rank - 1] || r.rank + '.') + '</td>' +
+        '<td style="padding:10px 5px;font-weight:bold;">' + esc_(r.name) + '</td>' +
+        '<td style="padding:10px 5px;">' + fmtInt_(r.ytd) + ' km</td>' +
+        '<td style="padding:10px 5px;font-size:12px;color:#666;">' +
+        (r.rank === 1 ? 'Leader' : fmt1_(r.gap) + ' km behind') + '</td>' +
+        '<td style="padding:10px 5px;font-size:12px;color:#666;">+' + fmt1_(r.weekKm) + ' this week</td>' +
+        '<td style="padding:10px 5px;font-size:12px;text-align:right;">' + moveCell(r) + '</td></tr>';
+    });
+    html += '</table></div>';
+    parts.push(html);
+  }
+
   // Year to date vs pace
   const ahead = stats.diffKm >= 0;
   const arrow = ahead ? '<span style="color:#4CAF50;">▲</span>' : '<span style="color:#F44336;">▼</span>';
@@ -254,6 +314,10 @@ function buildEmail(stats, cel, opts) {
     subject = '🎉 Challenge complete! ' + fmtInt_(stats.groupTotal) + ' km';
   } else if (cel.athletes.length) {
     subject = '🏅 ' + cel.athletes.map(s => s.name).join(' & ') + ' reached ' + indTarget + ' km';
+  } else if (race.length && final) {
+    subject = '👑 ' + race[0].name + ' wins the ' + stats.year + ' distance race with ' + fmtInt_(race[0].ytd) + ' km';
+  } else if (race.length && !race[0].ledBefore && race.some(r => r.ledBefore)) {
+    subject = '👑 ' + race[0].name + ' takes the lead in the distance race';
   } else {
     subject = opts.challengeName + ' weekly summary: ' + fmtInt_(stats.groupTotal) + ' km so far';
   }

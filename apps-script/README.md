@@ -8,6 +8,7 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | Daily activity sync (~21:00 London) | `syncActivities` → `Activities` tab (same columns as before, so `index.html` is unchanged) |
 | Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp) |
 | Celebrations | Weekly email becomes a celebration when the group reaches **athletes × year km** (5 × 2,027 = 10,135 for 2027), and a banner appears for each athlete who reaches **year km** individually. Each is sent once. |
+| Distance race | Once two or more people pass **year km**, the weekly email adds a "Race for the most km" table: those people ranked by distance this year, with the gap to the leader, km added this week and places gained or lost. The subject line announces a change of leader, and the final email of the year (3 January) shows the final standings and the champion. |
 
 Private data (Strava tokens, emails, secrets, celebration flags) is in **Script Properties**, never in the public sheet.
 
