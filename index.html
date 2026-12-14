@@ -213,6 +213,9 @@
       transition: width 0.5s ease;
     }
     .vs-target { font-weight: 600; }
+    .race-sub { font-size: 0.78rem; color: var(--muted); margin: -10px 0 12px; }
+    .race-move { font-weight: 700; text-align: right; }
+    .race-new { font-size: 0.68rem; color: var(--orange); letter-spacing: 0.5px; }
 
     /* ── LOCATION TRACKER ── */
     .tracker-header {
@@ -408,6 +411,27 @@
     <div class="card">
       <div class="card-title" id="chart-title">Group Cumulative Progress</div>
       <div class="chart-wrap"><canvas id="chart"></canvas></div>
+    </div>
+
+    <!-- Distance race (group only, once two or more have reached the individual target) -->
+    <div class="card" id="race-card" style="display:none">
+      <div class="card-title" id="race-title">Race for the Most km</div>
+      <div class="race-sub" id="race-sub"></div>
+      <div style="overflow-x:auto">
+        <table class="lb">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Athlete</th>
+              <th>Total</th>
+              <th>This Week</th>
+              <th>Behind Leader</th>
+              <th style="text-align:right">Move</th>
+            </tr>
+          </thead>
+          <tbody id="race-body"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Weekly leaderboard -->
@@ -945,6 +969,62 @@ function renderLeaderboard(key) {
 }
 
 // ─────────────────────────────────────────
+// RENDER: DISTANCE RACE
+// Everyone past IND_TGT, ranked by distance this year. "Move" compares with the
+// standings at the start of this week (Monday). Mirrors distanceRace_ in apps-script/Logic.gs.
+// ─────────────────────────────────────────
+function renderRace() {
+  const card = document.getElementById('race-card');
+  const mon  = getMonday(NOW);
+  const sun  = new Date(mon); sun.setDate(mon.getDate()+6); sun.setHours(23,59,59,999);
+  const elig = activities.filter(isEligible);
+  const byName = {};
+  elig.forEach(a => {
+    const r = byName[a.athlete] || (byName[a.athlete] = { athlete: a.athlete, ytd: 0, before: 0, week: 0 });
+    const d = parseDate(a.date);
+    r.ytd += a.distance;
+    if (d < mon) r.before += a.distance;
+    if (d >= mon && d <= sun) r.week += a.distance;
+  });
+  const byKm = key => (a, b) => b[key] - a[key] || a.athlete.localeCompare(b.athlete);
+  const now = Object.values(byName).filter(r => r.ytd >= IND_TGT).sort(byKm('ytd'));
+  if (now.length < 2) { card.style.display = 'none'; return; }
+  const before = now.filter(r => r.before >= IND_TGT).sort(byKm('before'));
+
+  const final = Date.now() > YEAR_END.getTime();
+  const leader = now[0];
+  document.getElementById('race-title').textContent =
+    final ? `👑 Final Standings — Most km in ${YEAR}` : `👑 Race for the Most km in ${YEAR}`;
+  document.getElementById('race-sub').textContent = final
+    ? `${leader.athlete} is the ${YEAR} distance champion with ${fmtKmFull(leader.ytd)}.`
+    : `Everyone past ${IND_TGT.toLocaleString('en-GB')} km, ranked by distance this year. Moves are since Monday.`;
+
+  document.getElementById('race-body').innerHTML = now.map((r, i) => {
+    const prev = before.indexOf(r);
+    const move = prev === -1 ? null : prev - i;
+    const moveHtml = move === null ? '<span class="race-new">NEW</span>'
+      : move > 0 ? `<span style="color:var(--green)">▲${move}</span>`
+      : move < 0 ? `<span style="color:var(--red)">▼${-move}</span>`
+      : '<span style="color:var(--muted)">–</span>';
+    const rc  = ['rank-1','rank-2','rank-3'][i] || '';
+    const col = ATH_COLORS[r.athlete] || 'var(--orange)';
+    return `
+      <tr>
+        <td><span class="rank-chip ${rc}">${i+1}</span></td>
+        <td>
+          <div class="ath-name">${shortName(r.athlete)}</div>
+          <div class="dist-bar"><div class="dist-bar-fill" style="width:${r.ytd / leader.ytd * 100}%;background:${col}"></div></div>
+        </td>
+        <td><strong>${fmtKm(r.ytd)}</strong> km</td>
+        <td>+${r.week.toFixed(1)} km</td>
+        <td class="vs-target" style="color:${i === 0 ? 'var(--green)' : 'var(--muted)'}">${i === 0 ? 'Leader' : '−' + (leader.ytd - r.ytd).toFixed(1) + ' km'}</td>
+        <td class="race-move">${moveHtml}</td>
+      </tr>`;
+  }).join('');
+  card.style.display = activeFilter === 'group' ? '' : 'none';
+}
+
+// ─────────────────────────────────────────
 // RENDER: LOCATION TRACKER
 // ─────────────────────────────────────────
 function renderTracker() {
@@ -1048,6 +1128,7 @@ function applyFilter(key) {
 
   const isGroup = key === 'group';
   document.getElementById('pace-card').style.display    = isGroup ? '' : 'none';
+  renderRace();
   document.getElementById('tracker-card').style.display = isGroup ? '' : 'none';
 }
 
@@ -1074,6 +1155,7 @@ async function init() {
     renderStats('group');
     renderChart('group');
     renderLeaderboard('group');
+    renderRace();
     renderTracker();
     renderPace();
 
