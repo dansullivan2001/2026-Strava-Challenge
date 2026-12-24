@@ -31,6 +31,10 @@ const CONFIG = {
     'tennis',
   ],
 
+  // Excluded from the main count; only used for the unofficial "biggest walker" award.
+  // Keep identical to WALK_TYPES in index.html (a test checks).
+  WALKING_TYPES: ['walk', 'hike'],
+
   ACTIVITIES_SHEET: 'Activities',
   CHALLENGE_SHEET: 'Challenge',
 

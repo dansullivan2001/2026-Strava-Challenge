@@ -40,6 +40,7 @@ function runWeekly_(testOnly) {
       year: CONFIG.YEAR,
       today: todayIso_(),
       includedTypes: CONFIG.INCLUDED_TYPES,
+      walkingTypes: CONFIG.WALKING_TYPES,
       individualTarget: CONFIG.INDIVIDUAL_TARGET_KM,
       stretchTarget: CONFIG.STRETCH_TARGETS_KM[CONFIG.YEAR] || 0,
     });

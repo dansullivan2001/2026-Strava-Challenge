@@ -77,7 +77,8 @@ function reachedOn_(list, target) {
 /**
  * activities: [{ athlete (name), type, distance (km), date }]
  * athletes:   [{ id, name }]  (names must be unique)
- * opts:       { year, today, includedTypes, individualTarget, stretchTarget (optional, 0 = none) }
+ * opts:       { year, today, includedTypes, individualTarget, stretchTarget (optional, 0 = none),
+ *               walkingTypes (optional) }
  */
 function computeStats(activities, athletes, opts) {
   const weekStart = mondayOf_(opts.today);
@@ -86,7 +87,7 @@ function computeStats(activities, athletes, opts) {
   const per = new Map();
   athletes.forEach(a => {
     byName.set(a.name, a.id);
-    per.set(a.id, { id: a.id, name: a.name, ytd: 0, ytdBeforeWeek: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
+    per.set(a.id, { id: a.id, name: a.name, ytd: 0, ytdBeforeWeek: 0, weekKm: 0, weekCount: 0, walkKm: 0, lastDate: null, reachedOn: null });
   });
 
   // People with activities this year who have not (re)joined still count towards the headcount.
@@ -94,7 +95,7 @@ function computeStats(activities, athletes, opts) {
     if (!act.athlete || !act.date || act.date.slice(0, 4) !== String(opts.year) || byName.has(act.athlete)) return;
     const id = 'sheet:' + act.athlete;
     byName.set(act.athlete, id);
-    per.set(id, { id: id, name: act.athlete, ytd: 0, ytdBeforeWeek: 0, weekKm: 0, weekCount: 0, lastDate: null, reachedOn: null });
+    per.set(id, { id: id, name: act.athlete, ytd: 0, ytdBeforeWeek: 0, weekKm: 0, weekCount: 0, walkKm: 0, lastDate: null, reachedOn: null });
   });
 
   const eligible = [];
@@ -113,6 +114,15 @@ function computeStats(activities, athletes, opts) {
     if (act.date < weekStart) s.ytdBeforeWeek += km;
     if (!s.lastDate || act.date > s.lastDate) s.lastDate = act.date;
     if (act.date >= weekStart && act.date <= weekEnd) { s.weekKm += km; s.weekCount++; }
+  });
+
+  // Walking is tallied separately and never added to any total above.
+  const walkingTypes = opts.walkingTypes || [];
+  activities.forEach(act => {
+    if (!act.date || act.date.slice(0, 4) !== String(opts.year) || !byName.has(act.athlete)) return;
+    if (walkingTypes.indexOf(String(act.type || '').toLowerCase()) === -1) return;
+    const km = Number(act.distance) || 0;
+    if (km > 0) per.get(byName.get(act.athlete)).walkKm += km;
   });
 
   eligible.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -189,6 +199,12 @@ function distanceRace_(stats) {
       ledBefore: prev === 0,
     };
   });
+}
+
+/** Everyone with any walking this year, furthest first. Unofficial: none of it counts. */
+function walkers_(stats) {
+  return stats.athletes.filter(s => s.walkKm > 0)
+    .sort((a, b) => b.walkKm - a.walkKm || a.name.localeCompare(b.name));
 }
 
 function currentLandmark_(landmarks, baseKm, groupTarget, groupTotal) {
@@ -309,6 +325,21 @@ function buildEmail(stats, cel, opts) {
     });
     html += '</table></div>';
     parts.push(html);
+  }
+
+  // Unofficial award for the excluded walking, in the final email of the year only
+  const walkers = final ? walkers_(stats) : [];
+  if (walkers.length) {
+    const rest = walkers.slice(1).map(s => esc_(s.name) + ' ' + fmt1_(s.walkKm) + ' km').join(' · ');
+    parts.push(
+      '<div style="' + box + 'padding:20px;border:2px dashed #ccc;text-align:center;">' +
+      '<div style="font-size:36px;">🚶</div>' +
+      '<h2 style="color:#333;margin:4px 0;">Biggest Walker ' + stats.year + '</h2>' +
+      '<p style="font-size:18px;margin:8px 0;"><strong>' + esc_(walkers[0].name) + '</strong>: ' + fmt1_(walkers[0].walkKm) +
+      ' km of walking and hiking</p>' +
+      '<p style="font-size:13px;color:#666;margin:0;">Not one metre of it counted. We are very proud anyway.</p>' +
+      (rest ? '<p style="font-size:12px;color:#999;margin:10px 0 0;">Also ambling: ' + rest + '</p>' : '') +
+      '</div>');
   }
 
   // Year to date vs pace; once the group target is reached, against the stretch goal if there is one

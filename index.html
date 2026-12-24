@@ -356,6 +356,7 @@
       .stat-val { font-size: 1.6rem; }
       .hdr-total { font-size: 1.3rem; }
       .lb th:nth-child(4), .lb td:nth-child(4) { display: none; }
+      #walk-card .lb th:nth-child(4), #walk-card .lb td:nth-child(4) { display: table-cell; }
       .tracker-header { flex-direction: column; }
     }
   </style>
@@ -459,6 +460,25 @@
       <div class="pace-grid" id="pace-grid"></div>
     </div>
 
+    <!-- Unofficial walking award (group only) -->
+    <div class="card" id="walk-card" style="display:none">
+      <div class="card-title" id="walk-title">🚶 Biggest Walker</div>
+      <div class="race-sub">Strictly unofficial. Walks and hikes count for nothing, except glory.</div>
+      <div style="overflow-x:auto">
+        <table class="lb">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Athlete</th>
+              <th>Walked</th>
+              <th>Outings</th>
+            </tr>
+          </thead>
+          <tbody id="walk-body"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Virtual location -->
     <div class="card" id="tracker-card">
       <div class="card-title">Virtual Location Tracker — North Pole → Equator</div>
@@ -512,6 +532,8 @@ const INCL_TYPES = [
   // Not on Strava's published list, but Strava's totals match the sheet only when it counts
   'tennis',
 ];
+// Excluded from the count; only used for the "biggest walker" card. Mirrors WALKING_TYPES in apps-script/Config.gs.
+const WALK_TYPES = ['walk','hike'];
 const YEAR       = 2026;
 const YEAR_START = new Date(YEAR, 0, 1);
 const YEAR_END   = new Date(YEAR, 11, 31, 23, 59, 59);
@@ -1025,6 +1047,35 @@ function renderRace() {
 }
 
 // ─────────────────────────────────────────
+// RENDER: BIGGEST WALKER
+// ─────────────────────────────────────────
+function renderWalkers() {
+  const card = document.getElementById('walk-card');
+  const byName = {};
+  activities.filter(a => WALK_TYPES.includes(a.type.toLowerCase()) && inYear(a)).forEach(a => {
+    const r = byName[a.athlete] || (byName[a.athlete] = { athlete: a.athlete, km: 0, count: 0 });
+    r.km += a.distance;
+    r.count++;
+  });
+  const rows = Object.values(byName).sort((a, b) => b.km - a.km || a.athlete.localeCompare(b.athlete));
+
+  const final = Date.now() > YEAR_END.getTime();
+  document.getElementById('walk-title').textContent =
+    final ? `🚶 Biggest Walker ${YEAR}` : `🚶 Biggest Walker ${YEAR} (so far)`;
+  document.getElementById('walk-body').innerHTML = rows.map((r, i) => `
+      <tr>
+        <td><span class="rank-chip ${['rank-1','rank-2','rank-3'][i] || ''}">${i+1}</span></td>
+        <td>
+          <div class="ath-name">${shortName(r.athlete)}</div>
+          <div class="dist-bar"><div class="dist-bar-fill" style="width:${r.km / rows[0].km * 100}%;background:${ATH_COLORS[r.athlete] || 'var(--orange)'}"></div></div>
+        </td>
+        <td><strong>${fmtKm(r.km)}</strong> km</td>
+        <td>${r.count}</td>
+      </tr>`).join('');
+  card.style.display = rows.length && activeFilter === 'group' ? '' : 'none';
+}
+
+// ─────────────────────────────────────────
 // RENDER: LOCATION TRACKER
 // ─────────────────────────────────────────
 function renderTracker() {
@@ -1129,6 +1180,7 @@ function applyFilter(key) {
   const isGroup = key === 'group';
   document.getElementById('pace-card').style.display    = isGroup ? '' : 'none';
   renderRace();
+  renderWalkers();
   document.getElementById('tracker-card').style.display = isGroup ? '' : 'none';
 }
 
@@ -1156,6 +1208,7 @@ async function init() {
     renderChart('group');
     renderLeaderboard('group');
     renderRace();
+    renderWalkers();
     renderTracker();
     renderPace();
 
