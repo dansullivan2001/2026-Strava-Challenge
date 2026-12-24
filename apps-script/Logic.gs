@@ -327,14 +327,15 @@ function buildEmail(stats, cel, opts) {
     parts.push(html);
   }
 
-  // Unofficial award for the excluded walking, in the final email of the year only
-  const walkers = final ? walkers_(stats) : [];
+  // Unofficial award for the excluded walking, from the last week of the year (27 December 2026 onwards)
+  const lastWeek = Number(addDays_(stats.today, 7).slice(0, 4)) > stats.year;
+  const walkers = lastWeek ? walkers_(stats) : [];
   if (walkers.length) {
     const rest = walkers.slice(1).map(s => esc_(s.name) + ' ' + fmt1_(s.walkKm) + ' km').join(' · ');
     parts.push(
       '<div style="' + box + 'padding:20px;border:2px dashed #ccc;text-align:center;">' +
       '<div style="font-size:36px;">🚶</div>' +
-      '<h2 style="color:#333;margin:4px 0;">Biggest Walker ' + stats.year + '</h2>' +
+      '<h2 style="color:#333;margin:4px 0;">Biggest Walker ' + stats.year + (final ? '' : ' (so far)') + '</h2>' +
       '<p style="font-size:18px;margin:8px 0;"><strong>' + esc_(walkers[0].name) + '</strong>: ' + fmt1_(walkers[0].walkKm) +
       ' km of walking and hiking</p>' +
       '<p style="font-size:13px;color:#666;margin:0;">Not one metre of it counted. We are very proud anyway.</p>' +
