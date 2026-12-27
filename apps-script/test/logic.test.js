@@ -263,6 +263,25 @@ test('biggest walker: walks and hikes only, never counted, last week onwards', (
   CONFIG.WALKING_TYPES.forEach(t => assert.ok(!CONFIG.INCLUDED_TYPES.includes(t)));
 });
 
+test('New Year email: results first, own subject, week ends 31 Dec', () => {
+  const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2026km Challenge', newYear: true };
+  const o = { year: 2026, today: '2027-01-01', includedTypes: ['run'], walkingTypes: ['walk'], individualTarget: 2026 };
+  const acts = [
+    { athlete: 'Ann', type: 'Run', distance: 2500, date: '2026-11-01' },
+    { athlete: 'Bob', type: 'Run', distance: 2100, date: '2026-12-31' },
+    { athlete: 'Bob', type: 'Walk', distance: 5, date: '2026-12-31' },
+  ];
+  const s = L('computeStats')(acts, athletes, o);
+  const m = L('buildEmail')(s, L('decideCelebrations')(s, []), emailOpts);
+  assert.strictEqual(m.subject, '🎆 Happy New Year! Ann wins the 2026 distance race with 2,500 km');
+  assert.ok(m.html.includes('Happy New Year!'));
+  assert.ok(m.html.includes('trophy ceremony on 3 January'));
+  assert.ok(m.html.includes('28 Dec – 31 Dec'));
+  assert.ok(!m.html.includes('Weekly Summary'));
+  assert.ok(m.html.indexOf('Final standings') < m.html.indexOf('Biggest Walker 2026</h2>'));
+  assert.ok(m.html.indexOf('Biggest Walker') < m.html.indexOf('The final week'));
+});
+
 test('activity types match the dashboard', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const list = vm.runInNewContext(html.match(/const INCL_TYPES = (\[[\s\S]*?\]);/)[1]);

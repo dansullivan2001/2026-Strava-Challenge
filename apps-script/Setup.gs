@@ -20,6 +20,21 @@ function setup() {
 }
 
 /**
+ * Run once from the editor to send the New Year email at midnight as CONFIG.YEAR ends.
+ * Idempotent: re-running replaces the trigger.
+ */
+function scheduleNewYearEmail() {
+  // The UK is on GMT at New Year, so midnight UTC is midnight in London.
+  const at = new Date(Date.UTC(CONFIG.YEAR + 1, 0, 1));
+  if (at.getTime() <= Date.now()) throw new Error('Midnight on 1 January ' + (CONFIG.YEAR + 1) + ' has already passed.');
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'sendNewYearEmail') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('sendNewYearEmail').timeBased().at(at).create();
+  console.log('New Year email scheduled for ' + at.toISOString() + '.');
+}
+
+/**
  * One-off for the 2026 cutover: these targets were met well before the new system,
  * so record them as already celebrated. Everyone else's banner still fires.
  */

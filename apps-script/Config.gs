@@ -3,7 +3,7 @@
  * live in Script Properties, never here. See README.md.
  */
 
-// Challenge year. Keep 2026 until the final 2026 email (3 January 2027) has gone, then see README.md.
+// Challenge year. Keep 2026 until the New Year email (midnight, 1 January 2027) has gone, then see README.md.
 const YEAR = 2026;
 
 const CONFIG = {

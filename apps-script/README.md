@@ -9,8 +9,9 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp) |
 | Celebrations | Weekly email becomes a celebration when the group reaches **athletes × year km** (5 × 2,027 = 10,135 for 2027), and a banner appears for each athlete who reaches **year km** individually. Each is sent once. |
 | Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
-| Distance race | Once two or more people pass **year km**, the weekly email adds a "Race for the most km" table: those people ranked by distance this year, with the gap to the leader, km added this week and places gained or lost. The subject line announces a change of leader, and the final email of the year (3 January) shows the final standings and the champion. |
-| Biggest walker | Unofficial award for walks and hikes, which count towards nothing else. The dashboard shows the standings; the 27 December email shows the leader so far and the 3 January email names the winner. |
+| Distance race | Once two or more people pass **year km**, the weekly email adds a "Race for the most km" table: those people ranked by distance this year, with the gap to the leader, km added this week and places gained or lost. The subject line announces a change of leader, and the New Year email shows the final standings and the champion. |
+| New Year email | Run `scheduleNewYearEmail` once. It sends the year's results at midnight (London) as the year ends, and no weekly email follows for that year. `sendNewYearEmailTestToMe` previews it. |
+| Biggest walker | Unofficial award for walks and hikes, which count towards nothing else. The dashboard shows the standings; the 27 December email shows the leader so far and the New Year email names the winner. |
 
 Private data (Strava tokens, emails, secrets, celebration flags) is in **Script Properties**, never in the public sheet.
 
@@ -42,7 +43,7 @@ Disable the Pipedream workflows **before** `setup()` creates the triggers. Both 
 ## Things to know
 
 - **Scope**: `activity:read` (public activities). Strava's docs, as I recall them, say this also covers "Followers"-visibility activities and excludes only "Only You"; that is not verified. Activities set to "Only You" are never read.
-- **Year**: `Config.gs` is set to 2026. After the 3 January 2027 email, disable the triggers or move to a new spreadsheet with `YEAR = 2027`.
+- **Year**: `Config.gs` is set to 2026. After the New Year email (midnight, 1 January 2027), disable the triggers or move to a new spreadsheet with `YEAR = 2027`.
 - **Group target** counts everyone registered or with activities this year in the sheet, so a new joiner raises it. A celebration already sent is not repeated.
 - **Route**: landmarks are defined for 10,130 km and scaled so the finish line equals the group target.
 - **Public functions**: Apps Script exposes functions without a trailing underscore to pages it serves. Only people holding the invite key (or completing a Strava callback) are ever served an HTML page. Rotate `INVITE_KEY` if the link leaks. `sendWeeklyEmail` refuses to run twice within 5 days.

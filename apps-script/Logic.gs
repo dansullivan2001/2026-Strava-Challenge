@@ -237,7 +237,7 @@ function progressBar_(pctOfYear, pctOfGoal) {
 }
 
 /**
- * opts: { dashboardUrl, landmarks, routeBaseKm, challengeName }
+ * opts: { dashboardUrl, landmarks, routeBaseKm, challengeName, newYear (optional) }
  * Returns { subject, html, text }.
  */
 function buildEmail(stats, cel, opts) {
@@ -245,6 +245,17 @@ function buildEmail(stats, cel, opts) {
   const parts = [];
   const target = fmtInt_(stats.groupTarget);
   const indTarget = fmtInt_(stats.individualTarget);
+
+  // New Year's Eve edition: the year's results, sent as the year ends
+  if (opts.newYear) {
+    parts.push(
+      '<div style="' + box + 'background:#111111;color:#ffffff;padding:28px;text-align:center;border:0;">' +
+      '<div style="font-size:48px;">🎆🥂🎆</div>' +
+      '<h1 style="margin:8px 0;">Happy New Year!</h1>' +
+      '<p style="font-size:18px;margin:0;">That is ' + stats.year + ' done: <strong>' + fmtInt_(stats.groupTotal) +
+      ' km</strong> together, against a target of ' + target + ' km.</p>' +
+      '<p style="font-size:14px;color:#cccccc;margin:12px 0 0;">The full awards follow at the trophy ceremony on 3 January.</p></div>');
+  }
 
   // Group celebration headline
   if (cel.group) {
@@ -277,8 +288,11 @@ function buildEmail(stats, cel, opts) {
   });
 
   // Weekly table
-  let weekly = '<div style="' + box + 'padding:20px;"><h2 style="color:#FC4C02;margin-top:0;">Weekly Summary 🏆</h2>' +
-    '<p style="color:#999;font-size:12px;margin:0 0 10px;">' + fmtDay_(stats.weekStart) + ' – ' + fmtDay_(stats.weekEnd) + '</p>' +
+  const yearEnd = stats.year + '-12-31';
+  let weekly = '<div style="' + box + 'padding:20px;"><h2 style="color:#FC4C02;margin-top:0;">' +
+    (opts.newYear ? 'The final week 🏁' : 'Weekly Summary 🏆') + '</h2>' +
+    '<p style="color:#999;font-size:12px;margin:0 0 10px;">' + fmtDay_(stats.weekStart) + ' – ' +
+    fmtDay_(opts.newYear && stats.weekEnd > yearEnd ? yearEnd : stats.weekEnd) + '</p>' +
     '<table style="width:100%;border-collapse:collapse;">';
   stats.athletes.forEach(s => {
     const status = s.weekKm > 0
@@ -291,7 +305,7 @@ function buildEmail(stats, cel, opts) {
       '<td style="padding:10px 5px;font-size:12px;text-align:right;">' + status + '</td></tr>';
   });
   weekly += '</table></div>';
-  parts.push(weekly);
+  if (!opts.newYear) parts.push(weekly);
 
   // Race for the most km, among those who have reached the individual target
   const race = distanceRace_(stats);
@@ -343,6 +357,9 @@ function buildEmail(stats, cel, opts) {
       '</div>');
   }
 
+  // In the New Year edition the results come first
+  if (opts.newYear) parts.push(weekly);
+
   // Year to date vs pace; once the group target is reached, against the stretch goal if there is one
   const onStretch = !!stats.stretchTarget && stats.groupTotal >= stats.groupTarget;
   const goalKm = onStretch ? stats.stretchTarget : stats.groupTarget;
@@ -393,7 +410,11 @@ function buildEmail(stats, cel, opts) {
     '</div></div>');
 
   let subject;
-  if (cel.group) {
+  if (opts.newYear) {
+    subject = '🎆 Happy New Year! ' + (race.length
+      ? race[0].name + ' wins the ' + stats.year + ' distance race with ' + fmtInt_(race[0].ytd) + ' km'
+      : 'The ' + stats.year + ' results: ' + fmtInt_(stats.groupTotal) + ' km');
+  } else if (cel.group) {
     subject = '🎉 Challenge complete! ' + fmtInt_(stats.groupTotal) + ' km';
   } else if (cel.stretch) {
     subject = '🚀 Stretch goal smashed! ' + fmtInt_(stats.groupTotal) + ' km';
