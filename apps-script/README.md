@@ -11,7 +11,7 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
 | Distance race | Once two or more people pass **year km**, the weekly email adds a "Race for the most km" table: those people ranked by distance this year, with the gap to the leader, km added this week and places gained or lost. The subject line announces a change of leader, and the New Year email shows the final standings and the champion. |
 | New Year email | Run `scheduleNewYearEmail` once. It sends the year's results at midnight (London) as the year ends, and no weekly email follows for that year. `sendNewYearEmailTestToMe` previews it. |
-| Biggest walker | Unofficial award for walks and hikes, which count towards nothing else. The dashboard shows the standings; the 27 December email shows the leader so far and the New Year email names the winner. |
+| Biggest walker | Unofficial award for walks and hikes, which count towards nothing else. The dashboard shows the standings; the New Year email names the winner. |
 
 Private data (Strava tokens, emails, secrets, celebration flags) is in **Script Properties**, never in the public sheet.
 
