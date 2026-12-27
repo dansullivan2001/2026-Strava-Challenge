@@ -460,7 +460,7 @@
       <div class="pace-grid" id="pace-grid"></div>
     </div>
 
-    <!-- Unofficial walking award (group only) -->
+    <!-- Unofficial walking award (group only), revealed when the year ends -->
     <div class="card" id="walk-card" style="display:none">
       <div class="card-title" id="walk-title">🚶 Biggest Walker</div>
       <div class="race-sub">Strictly unofficial. Walks and hikes count for nothing, except glory.</div>
@@ -1059,9 +1059,9 @@ function renderWalkers() {
   });
   const rows = Object.values(byName).sort((a, b) => b.km - a.km || a.athlete.localeCompare(b.athlete));
 
-  const final = Date.now() > YEAR_END.getTime();
-  document.getElementById('walk-title').textContent =
-    final ? `🚶 Biggest Walker ${YEAR}` : `🚶 Biggest Walker ${YEAR} (so far)`;
+  // Kept secret until the New Year email goes out
+  const revealed = Date.now() > YEAR_END.getTime();
+  document.getElementById('walk-title').textContent = `🚶 Biggest Walker ${YEAR}`;
   document.getElementById('walk-body').innerHTML = rows.map((r, i) => `
       <tr>
         <td><span class="rank-chip ${['rank-1','rank-2','rank-3'][i] || ''}">${i+1}</span></td>
@@ -1072,7 +1072,7 @@ function renderWalkers() {
         <td><strong>${fmtKm(r.km)}</strong> km</td>
         <td>${r.count}</td>
       </tr>`).join('');
-  card.style.display = rows.length && activeFilter === 'group' ? '' : 'none';
+  card.style.display = revealed && rows.length && activeFilter === 'group' ? '' : 'none';
 }
 
 // ─────────────────────────────────────────
