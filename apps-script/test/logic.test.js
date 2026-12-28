@@ -285,10 +285,56 @@ test('stretch goal: tracked after the group target, km a day, celebrated once, f
   assert.ok(!mail(s, done).html.includes('Stretch goal'));
 });
 
+test('biggest walker: walks and hikes only, never counted, New Year email only', () => {
+  const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2026km Challenge' };
+  const o = { year: 2026, today: '2026-12-27', includedTypes: CONFIG.INCLUDED_TYPES, walkingTypes: CONFIG.WALKING_TYPES, individualTarget: 2026 };
+  const acts = [
+    { athlete: 'Ann', type: 'Walk', distance: 10, date: '2026-03-01' },
+    { athlete: 'Ann', type: 'Run', distance: 100, date: '2026-03-01' },
+    { athlete: 'Bob', type: 'Walk', distance: 8, date: '2026-03-01' },
+    { athlete: 'Bob', type: 'Hike', distance: 7, date: '2026-12-31' },
+    { athlete: 'Bob', type: 'Walk', distance: 99, date: '2025-12-31' }, // wrong year
+  ];
+  const run = (today, newYear) => {
+    const s = L('computeStats')(acts, athletes, Object.assign({}, o, { today }));
+    return { s, m: L('buildEmail')(s, L('decideCelebrations')(s, []), Object.assign({ newYear }, emailOpts)) };
+  };
+  let r = run('2026-12-27');
+  assert.ok(!r.m.html.includes('Biggest Walker'));
+  assert.strictEqual(r.s.groupTotal, 100);
+  assert.deepStrictEqual(Array.from(L('walkers_')(r.s), x => [x.name, x.walkKm].join()), ['Bob,15', 'Ann,10']);
+  r = run('2027-01-01', true);
+  assert.ok(r.m.html.includes('Biggest Walker 2026</h2>'));
+  assert.ok(r.m.html.includes('<strong>Bob</strong>: 15.0 km'));
+  assert.ok(r.m.html.includes('Also ambling: Ann 10.0 km'));
+  CONFIG.WALKING_TYPES.forEach(t => assert.ok(!CONFIG.INCLUDED_TYPES.includes(t)));
+});
+
+test('New Year email: results first, own subject, week ends 31 Dec', () => {
+  const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2026km Challenge', newYear: true };
+  const o = { year: 2026, today: '2027-01-01', includedTypes: ['run'], walkingTypes: ['walk'], individualTarget: 2026 };
+  const acts = [
+    { athlete: 'Ann', type: 'Run', distance: 2500, date: '2026-11-01' },
+    { athlete: 'Bob', type: 'Run', distance: 2100, date: '2026-12-31' },
+    { athlete: 'Bob', type: 'Walk', distance: 5, date: '2026-12-31' },
+  ];
+  const s = L('computeStats')(acts, athletes, o);
+  const m = L('buildEmail')(s, L('decideCelebrations')(s, []), emailOpts);
+  assert.strictEqual(m.subject, '🎆 Happy New Year! Ann wins the 2026 distance race with 2,500 km');
+  assert.ok(m.html.includes('Happy New Year!'));
+  assert.ok(m.html.includes('trophy ceremony on 3 January'));
+  assert.ok(m.html.includes('28 Dec – 31 Dec'));
+  assert.ok(!m.html.includes('Weekly Summary'));
+  assert.ok(m.html.indexOf('Final standings') < m.html.indexOf('Biggest Walker 2026</h2>'));
+  assert.ok(m.html.indexOf('Biggest Walker') < m.html.indexOf('The final week'));
+});
+
 test('activity types match the dashboard', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const list = vm.runInNewContext(html.match(/const INCL_TYPES = (\[[\s\S]*?\]);/)[1]);
   assert.deepStrictEqual(Array.from(CONFIG.INCLUDED_TYPES), Array.from(list));
+  const walk = vm.runInNewContext(html.match(/const WALK_TYPES = (\[[\s\S]*?\]);/)[1]);
+  assert.deepStrictEqual(Array.from(CONFIG.WALKING_TYPES), Array.from(walk));
 });
 
 console.log('\n' + passed + ' tests passed');

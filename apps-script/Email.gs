@@ -23,13 +23,6 @@ function sendWeeklyEmail() {
   if (!launching) runWeekly_(false);
 }
 
-/** One-off trigger at midnight on New Year's Eve: the final 2026 email, only days after the last Sunday one. */
-function final2026() {
-  if (props_().getProperty('FINAL_2026_SENT')) return;
-  applySeason_(2026);
-  if (runWeekly_(false, { force: true })) props_().setProperty('FINAL_2026_SENT', new Date().toISOString());
-}
-
 /** One-off trigger, 21:05 on 3 January 2027: the first 2027 email. */
 function launch2027() {
   if (props_().getProperty('LAUNCHED_2027')) return;
@@ -46,10 +39,26 @@ function previewSilkRoadEmailToMe() {
 /** Run by hand: sends the real email, to you only, and records nothing. */
 function sendWeeklyEmailTestToMe() { runWeekly_(true); }
 
+/** One-off trigger at midnight as the year ends (see scheduleNewYearEmail). Replaces the last weekly email. */
+function sendNewYearEmail() { runWeekly_(false, { newYear: true }); }
+
+/** Run by hand: the New Year email, to you only, with the figures so far. Records nothing. */
+function sendNewYearEmailTestToMe() { runWeekly_(true, { newYear: true }); }
+
+function newYearSentKey_() { return 'NEW_YEAR_SENT_' + CONFIG.YEAR; }
+
 function runWeekly_(testOnly, options) {
   const demoKm = (testOnly && options && options.demoKm) || 0;
+  const newYear = !!(options && options.newYear);
+  const force = !!(options && options.force);
   const lastSent = props_().getProperty('LAST_WEEKLY_SENT');
-  if (!testOnly && !(options && options.force) && lastSent && Date.now() - new Date(lastSent).getTime() < 5 * 86400000) {
+  const newYearSent = props_().getProperty(newYearSentKey_());
+  if (!testOnly && newYearSent) {
+    console.log('New Year email sent on ' + newYearSent + '; nothing more to send for ' + CONFIG.YEAR + '.');
+    return;
+  }
+  // The New Year email goes less than five days after the last Sunday one, so this does not apply to it.
+  if (!testOnly && !newYear && !force && lastSent && Date.now() - new Date(lastSent).getTime() < 5 * 86400000) {
     console.log('Weekly email already sent on ' + lastSent + '; skipping.');
     return;
   }
@@ -66,8 +75,10 @@ function runWeekly_(testOnly, options) {
     athletes.map(a => ({ id: a.id, name: a.name })),
     {
       year: CONFIG.YEAR,
-      today: demoKm ? CONFIG.YEAR + '-03-14' : todayIso_(),
+      // The New Year email always reports the finished year, even if the trigger fires a little early.
+      today: demoKm ? CONFIG.YEAR + '-03-14' : newYear ? (CONFIG.YEAR + 1) + '-01-01' : todayIso_(),
       includedTypes: CONFIG.INCLUDED_TYPES,
+      walkingTypes: CONFIG.WALKING_TYPES,
       individualTarget: CONFIG.INDIVIDUAL_TARGET_KM,
       stretchTarget: CONFIG.STRETCH_TARGETS_KM[CONFIG.YEAR] || 0,
     });
@@ -80,6 +91,7 @@ function runWeekly_(testOnly, options) {
     routeBaseKm: CONFIG.ROUTE_BASE_KM,
     routeDescription: CONFIG.ROUTE_DESCRIPTION,
     challengeName: CONFIG.CHALLENGE_NAME,
+    newYear: newYear,
   });
 
   const recipients = testOnly
@@ -102,6 +114,7 @@ function runWeekly_(testOnly, options) {
   if (!testOnly && sent > 0) {
     setFlags_(cel.flagsToSet);
     props_().setProperty('LAST_WEEKLY_SENT', new Date().toISOString());
+    if (newYear) props_().setProperty(newYearSentKey_(), new Date().toISOString());
   }
   const delivered = sent > 0;
   if (!testOnly && sent < recipients.length) {

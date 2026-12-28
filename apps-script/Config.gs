@@ -6,8 +6,6 @@
 // The 2027 season starts itself at 21:05 on Sunday 3 January 2027 (London is UTC in January).
 // Keep in step with SEASON_2027_START in index.html (a test checks).
 const SEASON_2027_START_ = Date.UTC(2027, 0, 3, 21, 5);
-// The final 2026 email: midnight at the end of New Year's Eve (00:00 on 1 January 2027).
-const FINAL_2026_EMAIL_ = Date.UTC(2027, 0, 1, 0, 0);
 
 // One virtual route per year. baseKm scales the landmarks so that baseKm lands on the
 // group target; 0 means the distances are used as they are.
@@ -181,6 +179,10 @@ const CONFIG = {
     // Not on Strava's published list, but Strava's totals match the sheet only when it counts
     'tennis',
   ],
+
+  // Excluded from the main count; only used for the unofficial "biggest walker" award.
+  // Keep identical to WALK_TYPES in index.html (a test checks).
+  WALKING_TYPES: ['walk', 'hike'],
 
   ACTIVITIES_SHEET: 'Activities',
   CHALLENGE_SHEET: 'Challenge',
