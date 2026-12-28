@@ -487,17 +487,21 @@
   </div>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="globe.js"></script>
 <script>
 // ─────────────────────────────────────────
 // CONFIG
 // ─────────────────────────────────────────
 const SHEET_ID   = '1yf69xsGT4tiAzKEsu2oZZ0ayzVjxygFIseEmM8tjkZQ';
 const SHEET_TAB  = 'Activities';
-const GROUP_TGT  = 10130;
-// Group stretch goal, tracked once GROUP_TGT is reached. Keep in step with STRETCH_TARGETS_KM in apps-script/Config.gs.
-const STRETCH_TGT = 11000;
-const IND_TGT    = 2026;
-const ATHLETES   = ['Daniel Sullivan','Ben Toogood','Daniel Gilderthorp','Stuart Macnaughtan','Mark Bowden'];
+// Which season to show: by date, or ?year= to preview.
+const PARAMS = new URLSearchParams(location.search);
+// Same moment as SEASON_2027_START_ in apps-script/Config.gs: 21:05 London on 3 January 2027.
+const SEASON_2027_START = Date.UTC(2027, 0, 3, 21, 5);
+const YEAR = [2026, 2027].includes(Number(PARAMS.get('year'))) ? Number(PARAMS.get('year'))
+  : Date.now() >= SEASON_2027_START ? 2027 : 2026;
 // Allowlist of activity types that count. Mirrors the Strava challenge's qualifying list;
 // anything not listed (e.g. Walk, Hike, WeightTraining) is ignored.
 // Sheet type names are the Strava API sport types, compared case-insensitively.
@@ -512,32 +516,72 @@ const INCL_TYPES = [
   // Not on Strava's published list, but Strava's totals match the sheet only when it counts
   'tennis',
 ];
-const YEAR       = 2026;
 const YEAR_START = new Date(YEAR, 0, 1);
 const YEAR_END   = new Date(YEAR, 11, 31, 23, 59, 59);
-// "Today" for the figures: stops at the end of the challenge year.
-const NOW        = new Date(Math.min(Date.now(), YEAR_END.getTime()));
+// "Today" for the figures: stays within the challenge year.
+const NOW        = new Date(Math.max(YEAR_START.getTime(), Math.min(Date.now(), YEAR_END.getTime())));
 
-// Milestones: km from North Pole (90°N) southward. 1° lat ≈ 111 km.
-const MILESTONES = [
-  { km: 0,      name: 'North Pole',      emoji: '🧊', desc: '90°N — Start' },
-  { km: 555,    name: 'Arctic Ocean',    emoji: '🌊', desc: '85°N — Pack ice' },
-  { km: 1221,   name: 'Svalbard',        emoji: '🏔️', desc: '79°N — Norway' },
-  { km: 2220,   name: 'Tromsø',          emoji: '🌌', desc: '70°N — Northern Norway' },
-  { km: 3330,   name: 'Oslo',            emoji: '🇳🇴', desc: '60°N — Norway' },
-  { km: 4329,   name: 'London',          emoji: '🏙️', desc: '51°N — United Kingdom' },
-  { km: 4662,   name: 'Paris',           emoji: '🗼', desc: '48°N — France' },
-  { km: 5106,   name: 'Swiss Alps',      emoji: '⛰️', desc: '45°N — Switzerland' },
-  { km: 5439,   name: 'Rome',            emoji: '🏛️', desc: '41°N — Italy' },
-  { km: 5883,   name: 'Athens',          emoji: '🏺', desc: '37°N — Greece' },
-  { km: 6660,   name: 'Cairo',           emoji: '🐪', desc: '30°N — Egypt' },
-  { km: 7215,   name: 'Khartoum',        emoji: '🏜️', desc: '25°N — Sudan' },
-  { km: 8325,   name: 'Sahel',           emoji: '🌵', desc: '15°N — West Africa' },
-  { km: 9435,   name: 'Gulf of Guinea',  emoji: '🌊', desc: '5°N — Atlantic coast' },
-  { km: 9990,   name: 'Equator',         emoji: '🌍', desc: '0° — Target line!' },
-  { km: 10130,  name: 'Challenge Complete!', emoji: '🎉', desc: '10,130 km — Done!' },
-  { km: STRETCH_TGT, name: 'Stretch Goal',  emoji: '🚀', desc: STRETCH_TGT.toLocaleString('en-GB') + ' km — Stretch goal!' },
-];
+// Per-year settings. Keep in step with apps-script/Config.gs (a test checks).
+const SEASONS = {
+  2026: {
+    athletes: 5,
+    stretch: 11000,
+    from: '🧊 North Pole', to: '🌍 Equator',
+    milestones: [ // km from North Pole (90°N) southward. 1° lat ≈ 111 km.
+    { km: 0,      name: 'North Pole',      emoji: '🧊', desc: '90°N — Start' },
+    { km: 555,    name: 'Arctic Ocean',    emoji: '🌊', desc: '85°N — Pack ice' },
+    { km: 1221,   name: 'Svalbard',        emoji: '🏔️', desc: '79°N — Norway' },
+    { km: 2220,   name: 'Tromsø',          emoji: '🌌', desc: '70°N — Northern Norway' },
+    { km: 3330,   name: 'Oslo',            emoji: '🇳🇴', desc: '60°N — Norway' },
+    { km: 4329,   name: 'London',          emoji: '🏙️', desc: '51°N — United Kingdom' },
+    { km: 4662,   name: 'Paris',           emoji: '🗼', desc: '48°N — France' },
+    { km: 5106,   name: 'Swiss Alps',      emoji: '⛰️', desc: '45°N — Switzerland' },
+    { km: 5439,   name: 'Rome',            emoji: '🏛️', desc: '41°N — Italy' },
+    { km: 5883,   name: 'Athens',          emoji: '🏺', desc: '37°N — Greece' },
+    { km: 6660,   name: 'Cairo',           emoji: '🐪', desc: '30°N — Egypt' },
+    { km: 7215,   name: 'Khartoum',        emoji: '🏜️', desc: '25°N — Sudan' },
+    { km: 8325,   name: 'Sahel',           emoji: '🌵', desc: '15°N — West Africa' },
+    { km: 9435,   name: 'Gulf of Guinea',  emoji: '🌊', desc: '5°N — Atlantic coast' },
+    { km: 9990,   name: 'Equator',         emoji: '🌍', desc: '0° — Target line!' },
+    { km: 10130,  name: 'Challenge Complete!', emoji: '🎉', desc: '10,130 km — Done!' },
+      { km: 11000,  name: 'Stretch Goal',  emoji: '🚀', desc: '11,000 km — Stretch goal!' },
+    ],
+  },
+  2027: {
+    athletes: 6, // used until the sheet's Challenge tab reports 2027
+    stretch: 13500,
+    from: '🗼 Tokyo', to: '🎡 London',
+    globe: true,
+    dotScale: 6, // as in apps-script/Config.gs
+    milestones: [
+      { km: 0,     name: 'Tokyo', emoji: '🗼', lat: 35.68, lon: 139.69 },
+      { km: 100,   name: 'Mount Fuji', emoji: '🗻', lat: 35.36, lon: 138.73 },
+      { km: 700,   name: 'Hiroshima', emoji: '🕊️', lat: 34.39, lon: 132.46 },
+      { km: 1300,  name: 'Seoul', emoji: '🏯', lat: 37.57, lon: 126.98 },
+      { km: 2200,  name: 'Beijing', emoji: '🧱', lat: 39.9, lon: 116.41 },
+      { km: 3100,  name: "Xi'an", emoji: '🏺', lat: 34.34, lon: 108.94 },
+      { km: 4600,  name: 'Dunhuang', emoji: '🏜️', lat: 40.14, lon: 94.66 },
+      { km: 6200,  name: 'Kashgar', emoji: '🐫', lat: 39.47, lon: 75.99 },
+      { km: 6900,  name: 'Samarkand', emoji: '🕌', lat: 39.65, lon: 66.96 },
+      { km: 8400,  name: 'Tehran', emoji: '🏔️', lat: 35.69, lon: 51.39 },
+      { km: 9900,  name: 'Cappadocia', emoji: '🎈', lat: 38.65, lon: 34.83 },
+      { km: 10400, name: 'Istanbul', emoji: '🌉', lat: 41.01, lon: 28.98 },
+      { km: 11000, name: 'Athens', emoji: '🏛️', lat: 37.98, lon: 23.73 },
+      { km: 12000, name: 'Rome', emoji: '🍝', lat: 41.9, lon: 12.5 },
+      { km: 12250, name: 'Florence', emoji: '🎨', lat: 43.77, lon: 11.26 },
+      { km: 12650, name: 'the Swiss Alps', emoji: '⛰️', lat: 46.55, lon: 7.98 },
+      { km: 13150, name: 'Paris', emoji: '🥐', lat: 48.86, lon: 2.35 },
+      { km: 13500, name: 'London', emoji: '🎡', lat: 51.51, lon: -0.13 },
+    ],
+  },
+};
+const SEASON = SEASONS[YEAR];
+let GROUP_TGT = YEAR === 2026 ? 10130 : SEASON.athletes * YEAR;
+// Group stretch goal, tracked once GROUP_TGT is reached.
+const STRETCH_TGT = SEASON.stretch;
+const IND_TGT    = YEAR;
+const ATHLETES   = ['Daniel Sullivan','Ben Toogood','Daniel Gilderthorp','Stuart Macnaughtan','Mark Bowden'];
+const MILESTONES = SEASON.milestones;
 
 const ATH_COLORS = {
   'Daniel Sullivan':    '#FC4C02',
@@ -1028,7 +1072,9 @@ function renderRace() {
 // RENDER: LOCATION TRACKER
 // ─────────────────────────────────────────
 function renderTracker() {
-  const total = totalKm(activities.filter(isEligible));
+  // ?demo=8000 previews the tracker at that distance.
+  const demo  = Number(PARAMS.get('demo'));
+  const total = demo > 0 ? demo : totalKm(activities.filter(isEligible));
   const goal  = groupGoal(total);
   const pct   = Math.min(100, (total / goal) * 100);
 
@@ -1049,6 +1095,21 @@ function renderTracker() {
   document.getElementById('tc-next').textContent = next
     ? `${(next.km - total).toFixed(0)} km to ${next.emoji} ${next.name}`
     : 'Stretch goal complete! 🚀';
+
+  // The globe replaces the tiles; the tiles remain if its libraries fail to load.
+  if (SEASON.globe && window.d3 && window.topojson && window.RouteGlobe) {
+    // Each person's own distance; in a ?demo= preview the demo total is shared out.
+    const elig = activities.filter(isEligible);
+    const people = ATHLETES.map((name, i) => ({
+      name,
+      letter: name.trim().split(/\s+/).pop()[0],
+      colour: ATH_COLORS[name],
+      km: demo > 0 ? demo * (ATHLETES.length + 2 - i) / (ATHLETES.length * (ATHLETES.length + 5) / 2)
+        : totalKm(elig.filter(a => a.athlete === name)),
+    }));
+    RouteGlobe.render(document.getElementById('milestones'), MILESTONES, total, people, SEASON.dotScale);
+    return;
+  }
 
   // JS drives column count so chunk size and CSS always agree
   const COLS      = window.innerWidth < 640 ? 2 : 4;
@@ -1135,9 +1196,50 @@ function applyFilter(key) {
 // ─────────────────────────────────────────
 // INIT
 // ─────────────────────────────────────────
+// Anyone new in the sheet this year gets a button, colour and pace card.
+function addNewAthletes() {
+  const spare = ['#f4a261','#2a9d8f','#e9c46a','#90be6d'];
+  activities.filter(isEligible).forEach(a => {
+    if (ATHLETES.includes(a.athlete)) return;
+    ATH_COLORS[a.athlete] = spare[(ATHLETES.length - 5) % spare.length];
+    ATHLETES.push(a.athlete);
+    const btn = document.createElement('button');
+    btn.className = 'fbtn';
+    btn.dataset.key = a.athlete;
+    btn.textContent = shortName(a.athlete);
+    document.getElementById('filter-bar').appendChild(btn);
+  });
+}
+
+// From 2027 the group target is the sheet's participant count x the year.
+async function loadGroupTarget() {
+  if (YEAR === 2026) return;
+  try {
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Challenge`;
+    const kv = Object.fromEntries(parseCSV(await (await fetch(url)).text()));
+    if (Number(kv.Year) === YEAR && Number(kv.GroupTargetKm) > 0) GROUP_TGT = Number(kv.GroupTargetKm);
+  } catch (e) { console.warn('Using the default group target', e); }
+}
+
+function renderSeasonLabels() {
+  const tgt = GROUP_TGT.toLocaleString('en-GB');
+  document.title = YEAR === 2026 ? `${tgt}km Challenge (${YEAR})` : `The Silk Road: Tokyo to London (${YEAR})`;
+  document.querySelector('h1').innerHTML = YEAR === 2026
+    ? `${tgt}km <span>Challenge (${YEAR})</span>`
+    : `The Silk Road <span>Tokyo → London ${YEAR}</span>`;
+  document.getElementById('hdr-label').textContent = `of ${tgt} km group target`;
+  document.querySelector('#tracker-card .card-title').textContent =
+    YEAR === 2026 ? 'Virtual Location Tracker — North Pole → Equator' : 'The Silk Road — Tokyo → London';
+  const ends = document.querySelectorAll('.tracker-bar-labels span');
+  ends[0].textContent = SEASON.from;
+  ends[1].textContent = SEASON.to;
+}
+
 async function init() {
   try {
-    activities = await fetchSheet();
+    [activities] = await Promise.all([fetchSheet(), loadGroupTarget()]);
+    addNewAthletes();
+    renderSeasonLabels();
 
     document.getElementById('loading').style.display   = 'none';
     document.getElementById('dashboard').style.display = '';

@@ -8,7 +8,8 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | Daily activity sync (~21:00 London) | `syncActivities` → `Activities` tab (same columns as before, so `index.html` is unchanged) |
 | Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp) |
 | Celebrations | Weekly email becomes a celebration when the group reaches **athletes × year km** (5 × 2,027 = 10,135 for 2027), and a banner appears for each athlete who reaches **year km** individually. Each is sent once. |
-| Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
+| Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026, 13,500 km for 2027). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
+| Route | `ROUTES` in `Config.gs`, one per year: North Pole to Equator (2026), Tokyo to London (2027). The date picks it. The dashboard has a matching copy and switches to 2027 at 21:05 on 3 January 2027 (preview with `?year=2027&demo=8000`). |
 | Distance race | Once two or more people pass **year km**, the weekly email adds a "Race for the most km" table: those people ranked by distance this year, with the gap to the leader, km added this week and places gained or lost. The subject line announces a change of leader, and the final email of the year (3 January) shows the final standings and the champion. |
 
 Private data (Strava tokens, emails, secrets, celebration flags) is in **Script Properties**, never in the public sheet.
@@ -17,7 +18,7 @@ Private data (Strava tokens, emails, secrets, celebration flags) is in **Script 
 
 1. **Sheet**: open the existing 2026 Google Sheet (make a backup copy first; for 2027 use a new one), shared "Anyone with the link can view" so the dashboard can read it). *Extensions → Apps Script*.
 2. **Code**: create one script file per `.gs` file here and paste in the contents. *Project Settings → Show "appsscript.json"* and replace it with `appsscript.json`.
-3. **Config**: edit `Config.gs` (`YEAR`, `DASHBOARD_URL`, `STRAVA_SCOPE`).
+3. **Config**: edit `Config.gs` (`DASHBOARD_URL`, `STRAVA_SCOPE`).
 4. **Script Properties** (*Project Settings → Script Properties*):
 
    | Property | Value |
@@ -41,9 +42,9 @@ Disable the Pipedream workflows **before** `setup()` creates the triggers. Both 
 ## Things to know
 
 - **Scope**: `activity:read` (public activities). Strava's docs, as I recall them, say this also covers "Followers"-visibility activities and excludes only "Only You"; that is not verified. Activities set to "Only You" are never read.
-- **Year**: `Config.gs` is set to 2026. After the 3 January 2027 email, disable the triggers or move to a new spreadsheet with `YEAR = 2027`.
+- **Year**: chosen by date. The 2027 season starts at 21:05 on Sunday 3 January 2027: `setup()` books two one-off sends: `final2026` (midnight at the end of 31 December) and `launch2027` (21:05 on 3 January, the first Silk Road email). The dashboard switches with the second. No edits, tab renames or new spreadsheet. Run `previewSilkRoadEmailToMe` to see a sample with made-up distances.
 - **Group target** counts everyone registered or with activities this year in the sheet, so a new joiner raises it. A celebration already sent is not repeated.
-- **Route**: landmarks are defined for 10,130 km and scaled so the finish line equals the group target.
+- **Route**: 2026 landmarks scale so the finish equals the group target; 2027 distances are fixed, straight-line between cities, ending at London on the stretch goal.
 - **Public functions**: Apps Script exposes functions without a trailing underscore to pages it serves. Only people holding the invite key (or completing a Strava callback) are ever served an HTML page. Rotate `INVITE_KEY` if the link leaks. `sendWeeklyEmail` refuses to run twice within 5 days.
 - **Revoked tokens**: the sync marks the athlete, emails you once, and the invite link re-authorises them.
 - **Strava rotating refresh tokens** are saved on every refresh.

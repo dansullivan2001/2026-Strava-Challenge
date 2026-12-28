@@ -16,38 +16,69 @@ function readActivities_() {
 }
 
 /** Sunday trigger. */
-function sendWeeklyEmail() { runWeekly_(false); }
+function sendWeeklyEmail() {
+  // On 3 January launch2027 sends the email instead.
+  const launching = todayIso_() === '2027-01-03' &&
+    ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'launch2027');
+  if (!launching) runWeekly_(false);
+}
+
+/** One-off trigger at midnight on New Year's Eve: the final 2026 email, only days after the last Sunday one. */
+function final2026() {
+  if (props_().getProperty('FINAL_2026_SENT')) return;
+  applySeason_(2026);
+  if (runWeekly_(false, { force: true })) props_().setProperty('FINAL_2026_SENT', new Date().toISOString());
+}
+
+/** One-off trigger, 21:05 on 3 January 2027: the first 2027 email. */
+function launch2027() {
+  if (props_().getProperty('LAUNCHED_2027')) return;
+  applySeason_(2027);
+  if (runWeekly_(false, { force: true })) props_().setProperty('LAUNCHED_2027', new Date().toISOString());
+}
+
+/** Run by hand: a 2027 email with made-up distances, to you only, to see the postcards and map. */
+function previewSilkRoadEmailToMe() {
+  applySeason_(2027);
+  runWeekly_(true, { demoKm: 3500 });
+}
 
 /** Run by hand: sends the real email, to you only, and records nothing. */
 function sendWeeklyEmailTestToMe() { runWeekly_(true); }
 
-function runWeekly_(testOnly) {
+function runWeekly_(testOnly, options) {
+  const demoKm = (testOnly && options && options.demoKm) || 0;
   const lastSent = props_().getProperty('LAST_WEEKLY_SENT');
-  if (!testOnly && lastSent && Date.now() - new Date(lastSent).getTime() < 5 * 86400000) {
+  if (!testOnly && !(options && options.force) && lastSent && Date.now() - new Date(lastSent).getTime() < 5 * 86400000) {
     console.log('Weekly email already sent on ' + lastSent + '; skipping.');
     return;
   }
 
-  try { syncActivities(); } catch (err) { console.error('Pre-email sync failed: ' + err.message); }
+  if (!demoKm) {
+    try { syncActivities(); } catch (err) { console.error('Pre-email sync failed: ' + err.message); }
+  }
 
-  const athletes = listAthletes_();
+  const athletes = athletesFor_(CONFIG.YEAR, listAthletes_());
   if (!athletes.length) { console.log('No athletes registered.'); return; }
 
   const stats = computeStats(
-    readActivities_(),
+    demoKm ? demoActivities_(athletes, demoKm) : readActivities_(),
     athletes.map(a => ({ id: a.id, name: a.name })),
     {
       year: CONFIG.YEAR,
-      today: todayIso_(),
+      today: demoKm ? CONFIG.YEAR + '-03-14' : todayIso_(),
       includedTypes: CONFIG.INCLUDED_TYPES,
       individualTarget: CONFIG.INDIVIDUAL_TARGET_KM,
       stretchTarget: CONFIG.STRETCH_TARGETS_KM[CONFIG.YEAR] || 0,
     });
   const cel = decideCelebrations(stats, celebratedFlags_());
+  const map = CONFIG.ROUTE_BASE_KM ? null : routeMap_(stats);
   const mail = buildEmail(stats, cel, {
+    mapCid: map ? 'routemap' : '',
     dashboardUrl: CONFIG.DASHBOARD_URL,
     landmarks: CONFIG.LANDMARKS,
     routeBaseKm: CONFIG.ROUTE_BASE_KM,
+    routeDescription: CONFIG.ROUTE_DESCRIPTION,
     challengeName: CONFIG.CHALLENGE_NAME,
   });
 
@@ -58,7 +89,9 @@ function runWeekly_(testOnly) {
   let sent = 0;
   recipients.forEach(to => {
     try {
-      MailApp.sendEmail({ to: to, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: CONFIG.CHALLENGE_NAME });
+      const message = { to: to, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: CONFIG.CHALLENGE_NAME };
+      if (map) message.inlineImages = { routemap: map };
+      MailApp.sendEmail(message);
       sent++;
     } catch (err) {
       console.error('Email to ' + to + ' failed: ' + err.message);
@@ -70,7 +103,49 @@ function runWeekly_(testOnly) {
     setFlags_(cel.flagsToSet);
     props_().setProperty('LAST_WEEKLY_SENT', new Date().toISOString());
   }
+  const delivered = sent > 0;
   if (!testOnly && sent < recipients.length) {
     alertOwner_('Weekly email not fully sent', 'Sent ' + sent + ' of ' + recipients.length + '. See Executions in the Apps Script editor.');
+  }
+  return delivered;
+}
+
+function demoActivities_(athletes, totalKm) {
+  const weights = athletes.map((a, i) => athletes.length + 2 - i);
+  const sum = weights.reduce((x, y) => x + y, 0);
+  const out = [];
+  athletes.forEach((a, i) => {
+    const km = totalKm * weights[i] / sum;
+    out.push({ athlete: a.name, type: 'run', distance: km * 0.8, date: CONFIG.YEAR + '-02-01' });
+    out.push({ athlete: a.name, type: 'run', distance: km * 0.2, date: CONFIG.YEAR + '-03-10' });
+  });
+  return out;
+}
+
+/** A picture of the route with the group and each person on it, or null if it cannot be drawn. */
+function routeMap_(stats) {
+  try {
+    const stops = CONFIG.LANDMARKS;
+    const map = Maps.newStaticMap().setSize(600, 320).setMapType(Maps.StaticMap.Type.ROADMAP).setLanguage('en');
+    const path = (points, colour, weight) => {
+      map.setPathStyle(weight, colour, '0x00000000');
+      map.beginPath();
+      points.forEach(p => map.addPoint(p.lat, p.lon));
+      map.endPath();
+    };
+    path(stops, '0x777777cc', 3);
+    const here = pointAlong_(stops, stats.groupTotal);
+    if (stats.groupTotal > 0) path(stops.filter(s => s.km <= stats.groupTotal).concat([here]), '0xfc4c02ff', 6);
+    stats.athletes.forEach(a => {
+      const p = pointAlong_(stops, a.ytd * ROUTES[CONFIG.YEAR].dotScale);
+      map.setMarkerStyle(Maps.StaticMap.MarkerSize.MID, '0x' + athleteColour_(a.name).slice(1), athleteLetter_(a.name));
+      map.addMarker(p.lat, p.lon);
+    });
+    map.setMarkerStyle(Maps.StaticMap.MarkerSize.DEFAULT, '0xfc4c02', '');
+    map.addMarker(here.lat, here.lon);
+    return map.getBlob().setName('route.png');
+  } catch (err) {
+    console.error('Route map failed: ' + err.message);
+    return null;
   }
 }

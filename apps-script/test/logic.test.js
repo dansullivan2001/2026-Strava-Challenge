@@ -10,6 +10,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Logic.gs'), 'utf8'),
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Config.gs'), 'utf8'), ctx);
 const L = name => vm.runInContext(name, ctx);
 const CONFIG = L('CONFIG'); // top-level const is not a property of the context object
+L('applySeason_')(2026);
 
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log('ok  ' + name); }
@@ -88,6 +89,53 @@ test('group celebration at 5 x year, once only', () => {
   assert.strictEqual(c.group, true);
   assert.strictEqual(c.athletes.length, 5);
   assert.strictEqual(L('decideCelebrations')(s, c.flagsToSet).group, false);
+});
+
+test('2027 route uses fixed distances and matches the dashboard', () => {
+  const route = L('ROUTES')[2027];
+  assert.strictEqual(L('currentLandmark_')(route.landmarks, route.baseKm, 12162, 12162).name, 'Rome');
+  assert.strictEqual(L('currentLandmark_')(route.landmarks, route.baseKm, 10135, 13500).name, 'London');
+  assert.strictEqual(route.landmarks[route.landmarks.length - 1].km, CONFIG.STRETCH_TARGETS_KM[2027]);
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+  const block = html.slice(html.indexOf('  2027: {\n    athletes'), html.indexOf('const SEASON = '));
+  const onPage = [...block.matchAll(/km: (\d+),\s+name: (['"])(.*?)\2/g)].map(m => m[1] + ' ' + m[3]);
+  assert.strictEqual(onPage.join('|'), route.landmarks.map(l => l.km + ' ' + l.name).join('|'));
+});
+
+test('season start matches the dashboard', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+  const onPage = html.match(/const SEASON_2027_START = Date\.UTC\(([^)]*)\)/)[1];
+  assert.strictEqual(onPage, '2027, 0, 3, 21, 5');
+  assert.strictEqual(L('SEASON_2027_START_'), Date.UTC(2027, 0, 3, 21, 5));
+});
+
+test('Silk Road email: banner, postcards for new stops, map and people', () => {
+  const stops = L('ROUTES')[2027].landmarks;
+  stops.forEach(s => ['lat', 'lon', 'fact', 'photo', 'credit', 'source'].forEach(k => assert.ok(s[k] !== undefined, s.name + ' ' + k)));
+  assert.deepStrictEqual(Array.from(L('newStops_')(stops, 0, 150), s => s.name), ['Tokyo', 'Mount Fuji']);
+  assert.deepStrictEqual(Array.from(L('newStops_')(stops, 150, 650), s => s.name), []);
+  assert.strictEqual(L('pointAlong_')(stops, 99999).lon, -0.13);
+
+  const two = [{ id: '1', name: 'Ann Able' }, { id: '2', name: 'Bob Baker' }];
+  const o = { year: 2027, today: '2027-03-14', includedTypes: ['run'], individualTarget: 2027 };
+  const s = L('computeStats')([
+    { athlete: 'Ann Able', type: 'run', distance: 600, date: '2027-02-01' },
+    { athlete: 'Bob Baker', type: 'run', distance: 150, date: '2027-03-10' },
+  ], two, o);
+  assert.strictEqual(s.groupBeforeWeek, 600);
+  const m = L('buildEmail')(s, L('decideCelebrations')(s, []),
+    { dashboardUrl: 'https://example.com/', landmarks: stops, routeBaseKm: 0, challengeName: 'Silk Road 2027', mapCid: 'routemap' });
+  assert.ok(m.html.includes('Greetings from Hiroshima'));
+  assert.ok(!m.html.includes('Greetings from Tokyo'));
+  assert.ok(m.html.includes('cid:routemap'));
+  assert.ok(m.html.includes('● B</span> Bob Baker 150 km'));
+  assert.ok(m.subject.startsWith('Silk Road 2027 weekly summary'));
+});
+
+test('2027 joiners are left out of 2026', () => {
+  const list = [{ name: 'Old', joinedAt: '2026-12-14T10:00:00Z' }, { name: 'New', joinedAt: '2026-12-29T10:00:00Z' }];
+  assert.strictEqual(L('athletesFor_')(2026, list).length, 1);
+  assert.strictEqual(L('athletesFor_')(2027, list).length, 2);
 });
 
 test('landmark scales with the group target', () => {
@@ -177,7 +225,7 @@ test('distance race: finishers only, ranked, gaps, movement, lead change, final'
   assert.ok(/weekly summary/.test(r.m.subject));
 
   // Final email of the year
-  r = run([], '2027-01-03');
+  r = run([], '2027-01-01');
   assert.ok(r.m.html.includes('Final standings: most km in 2026'));
   assert.strictEqual(r.m.subject, '👑 A wins the 2026 distance race with 2,500 km');
 

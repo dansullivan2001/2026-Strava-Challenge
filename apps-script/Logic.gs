@@ -99,12 +99,14 @@ function computeStats(activities, athletes, opts) {
 
   const eligible = [];
   let groupTotal = 0;
+  let groupBeforeWeek = 0;
   activities.forEach(act => {
     if (!act.date || act.date.slice(0, 4) !== String(opts.year)) return;
     if (opts.includedTypes.indexOf(String(act.type || '').toLowerCase()) === -1) return;
     const km = Number(act.distance) || 0;
     if (km <= 0) return;
     groupTotal += km;
+    if (act.date < weekStart) groupBeforeWeek += km;
     const id = byName.get(act.athlete);
     eligible.push({ athleteId: id === undefined ? null : id, date: act.date, km: km });
     if (id === undefined) return;
@@ -140,6 +142,7 @@ function computeStats(activities, athletes, opts) {
     weekEnd: weekEnd,
     athletes: list,
     groupTotal: groupTotal,
+    groupBeforeWeek: groupBeforeWeek,
     groupTarget: groupTarget,
     individualTarget: opts.individualTarget,
     expectedKm: expectedKm,
@@ -192,7 +195,7 @@ function distanceRace_(stats) {
 }
 
 function currentLandmark_(landmarks, baseKm, groupTarget, groupTotal) {
-  const scale = groupTarget / baseKm;
+  const scale = baseKm ? groupTarget / baseKm : 1;
   let cur = landmarks[0];
   landmarks.forEach(l => { if (groupTotal >= l.km * scale) cur = l; });
   return cur;
@@ -218,6 +221,56 @@ function progressBar_(pctOfYear, pctOfGoal) {
   return '<table width="100%" border="0" cellpadding="0" cellspacing="0" ' +
     'style="height:24px;border-radius:12px;overflow:hidden;background-color:#e0e0e0;table-layout:fixed;">' +
     '<tr style="vertical-align:middle;">' + cells + '</tr></table>';
+}
+
+// ── Who takes part ───────────────────────────────────────────────────────
+
+/** People who joined from 28 December 2026 are 2027 joiners: they are left out of 2026. */
+function athletesFor_(year, athletes) {
+  return year === 2026 ? athletes.filter(a => !(a.joinedAt >= '2026-12-28')) : athletes;
+}
+
+// ── Route (fixed-distance routes: map and postcards) ─────────────────────
+
+const ATHLETE_COLOURS_ = {
+  'Daniel Sullivan': '#FC4C02', 'Ben Toogood': '#00b4d8', 'Daniel Gilderthorp': '#4cc9f0',
+  'Stuart Macnaughtan': '#f72585', 'Mark Bowden': '#a855f7',
+};
+
+function athleteColour_(name) { return ATHLETE_COLOURS_[name] || '#2a9d8f'; }
+
+/** Surname initial: unlike first names, these differ across the group. */
+function athleteLetter_(name) {
+  const words = String(name).trim().split(/\s+/);
+  return words[words.length - 1].charAt(0).toUpperCase();
+}
+
+/** Position after `km`, on a straight line between the stops either side. */
+function pointAlong_(stops, km) {
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1], b = stops[i];
+    if (km <= b.km) {
+      const t = Math.max(0, (km - a.km) / (b.km - a.km));
+      return { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t };
+    }
+  }
+  const last = stops[stops.length - 1];
+  return { lat: last.lat, lon: last.lon };
+}
+
+/** Stops the group reached this week, including the start in the first week. */
+function newStops_(stops, before, total) {
+  return stops.filter(s => s.km <= total && (s.km > before || (s.km === 0 && before === 0)));
+}
+
+function postcard_(s, box) {
+  return '<div style="' + box + 'padding:0;overflow:hidden;">' +
+    '<img src="' + esc_(s.photo) + '" alt="' + esc_(s.name) + '" width="600" style="display:block;width:100%;height:auto;">' +
+    '<div style="padding:16px 20px;"><p style="margin:0;color:#FC4C02;font-size:12px;font-weight:bold;">POSTCARD FROM THE SILK ROAD</p>' +
+    '<h2 style="margin:4px 0 6px;color:#222;">Greetings from ' + esc_(s.name) + ' ' + s.emoji + '</h2>' +
+    '<p style="margin:0;color:#444;font-size:14px;">' + esc_(s.fact) + '</p>' +
+    '<p style="margin:10px 0 0;font-size:10px;color:#999;">Photo: <a href="' + esc_(s.source) + '" style="color:#999;">' +
+    esc_(s.credit) + ', via Wikimedia Commons</a></p></div></div>';
 }
 
 /**
@@ -260,6 +313,16 @@ function buildEmail(stats, cel, opts) {
       (s.reachedOn ? ' (on ' + fmtDay_(s.reachedOn) + ')' : '') + '!</div>');
   });
 
+  // Silk Road banner, and a postcard for each stop passed this week (the latest three)
+  const silkRoad = !opts.routeBaseKm;
+  if (silkRoad) {
+    parts.unshift('<div style="' + box + 'background:#3b2314;color:#f6e7c1;padding:22px;text-align:center;border:0;">' +
+      '<div style="font-size:30px;">🐫 🐫 🐫</div><h1 style="margin:6px 0 2px;">The Silk Road</h1>' +
+      '<p style="margin:0;font-size:15px;">Tokyo to London · ' + stats.year + '</p></div>');
+    newStops_(opts.landmarks, stats.groupBeforeWeek, stats.groupTotal).slice(-3)
+      .forEach(s => parts.push(postcard_(s, box)));
+  }
+
   // Weekly table
   let weekly = '<div style="' + box + 'padding:20px;"><h2 style="color:#FC4C02;margin-top:0;">Weekly Summary 🏆</h2>' +
     '<p style="color:#999;font-size:12px;margin:0 0 10px;">' + fmtDay_(stats.weekStart) + ' – ' + fmtDay_(stats.weekEnd) + '</p>' +
@@ -279,7 +342,7 @@ function buildEmail(stats, cel, opts) {
 
   // Race for the most km, among those who have reached the individual target
   const race = distanceRace_(stats);
-  const final = Number(stats.today.slice(0, 4)) > stats.year;
+  const final = Number(stats.today.slice(0, 4)) > stats.year || stats.daysLeft === 0;
   if (race.length) {
     const leader = race[0];
     const moveCell = r => {
@@ -339,24 +402,38 @@ function buildEmail(stats, cel, opts) {
   }
   // The stretch goal is one more stop after the finish line, as on the dashboard.
   const stretchReached = !!stats.stretchTarget && stats.groupTotal >= stats.stretchTarget;
-  const landmark = stretchReached
+  // A fixed-distance route (no base) ends at the stretch goal itself, so its own stops apply.
+  const fixedRoute = !opts.routeBaseKm;
+  const landmark = stretchReached && !fixedRoute
     ? { name: 'the stretch goal', emoji: '🚀' }
     : currentLandmark_(opts.landmarks, opts.routeBaseKm, stats.groupTarget, stats.groupTotal);
-  const nextStop = onStretch && !stretchReached
-    ? '<p style="font-size:13px;color:#444;margin:6px 0 0;">Next stop: <strong>' + fmtInt_(stats.stretchTarget - stats.groupTotal) +
-      ' km</strong> to the stretch goal 🚀</p>'
+  const ahead_ = fixedRoute ? opts.landmarks.filter(l => l.km > stats.groupTotal)[0] : null;
+  const stop = ahead_ ? { km: ahead_.km, label: esc_(ahead_.name) + ' ' + ahead_.emoji }
+    : !fixedRoute && onStretch && !stretchReached ? { km: stats.stretchTarget, label: 'the stretch goal 🚀' }
+    : null;
+  const nextStop = stop
+    ? '<p style="font-size:13px;color:#444;margin:6px 0 0;">Next stop: <strong>' + fmtInt_(stop.km - stats.groupTotal) +
+      ' km</strong> to ' + stop.label + '</p>'
+    : '';
+  const mapHtml = opts.mapCid
+    ? '<img src="cid:' + opts.mapCid + '" alt="Map of the route from Tokyo to London" width="560" style="display:block;width:100%;height:auto;margin-top:20px;border-radius:8px;">' +
+      '<p style="font-size:11px;color:#666;margin:6px 0 0;">' + stats.athletes.map(a =>
+        '<span style="color:' + athleteColour_(a.name) + ';font-weight:bold;">● ' + athleteLetter_(a.name) + '</span> ' +
+        esc_(a.name) + ' ' + fmtInt_(a.ytd) + ' km').join(' &nbsp; ') +
+      '<br>Each dot shows how far the group would be if all six matched that person.</p>'
     : '';
   parts.push(
     '<div style="' + box + 'padding:25px;background-color:#fcfcfc;">' +
     '<h2 style="color:#333;margin-top:0;margin-bottom:8px;">' +
-    (onStretch ? '🚀 Stretch goal: ' + fmtInt_(goalKm) + ' km' : 'Road to ' + target + ' km') + '</h2>' +
+    (onStretch ? '🚀 Stretch goal: ' + fmtInt_(goalKm) + ' km' : (silkRoad ? 'The Silk Road: ' : 'Road to ') + target + ' km') + '</h2>' +
     '<div style="font-size:36px;font-weight:bold;margin:5px 0;color:#111;">' + fmtInt_(stats.groupTotal) + ' km ' + arrow + '</div>' +
     '<p style="font-size:15px;color:#666;margin-bottom:25px;">' + paceLine + '</p>' +
     progressBar_(stats.pctOfYear, goalKm > 0 ? (stats.groupTotal / goalKm) * 100 : 0) +
+    mapHtml +
     '<div style="margin-top:25px;padding:15px;border:1px dashed #ddd;border-radius:8px;text-align:center;background-color:#fff;">' +
     '<p style="font-size:14px;color:#444;margin:0;">📍 Virtual location: <strong>Passed ' + esc_(landmark.name) + ' ' + landmark.emoji + '</strong></p>' +
     nextStop +
-    '<p style="font-size:11px;color:#999;margin-top:4px;margin-bottom:12px;">Tracking the journey from the North Pole to the Equator.</p>' +
+    '<p style="font-size:11px;color:#999;margin-top:4px;margin-bottom:12px;">Tracking the journey ' + esc_(opts.routeDescription || 'from the North Pole to the Equator') + '.</p>' +
     '<a href="' + esc_(opts.dashboardUrl) + '" style="display:inline-block;padding:10px 20px;background-color:#FC4C02;color:#ffffff;text-decoration:none;border-radius:5px;font-weight:bold;font-size:13px;">View detailed stats &amp; dashboard →</a>' +
     '</div></div>');
 

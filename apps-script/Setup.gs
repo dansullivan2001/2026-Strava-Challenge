@@ -10,10 +10,19 @@ function setup() {
 
   ScriptApp.getProjectTriggers().forEach(t => {
     const fn = t.getHandlerFunction();
-    if (fn === 'syncActivities' || fn === 'sendWeeklyEmail') ScriptApp.deleteTrigger(t);
+    if (fn === 'syncActivities' || fn === 'sendWeeklyEmail' || fn === 'launch2027' || fn === 'final2026') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('syncActivities').timeBased().everyDays(1).atHour(21).create();
   ScriptApp.newTrigger('sendWeeklyEmail').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(21).create();
+
+  if (Date.now() < FINAL_2026_EMAIL_) {
+    ScriptApp.newTrigger('final2026').timeBased().at(new Date(FINAL_2026_EMAIL_)).create();
+    console.log('Final 2026 email booked for midnight at the end of 31 December.');
+  }
+  if (Date.now() < SEASON_2027_START_) {
+    ScriptApp.newTrigger('launch2027').timeBased().at(new Date(SEASON_2027_START_)).create();
+    console.log('2027 launch booked for 21:05 on 3 January.');
+  }
 
   console.log('Triggers created (daily sync ~21:00, Sunday email ~21:00, ' + Session.getScriptTimeZone() + ').');
   console.log('Invite link: ' + inviteUrl_());

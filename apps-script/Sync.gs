@@ -97,7 +97,7 @@ function syncAthletes_(athletes, afterEpoch) {
     const sheet = ensureActivitiesSheet_();
     const seen = existingActivityIds_(sheet);
     const rows = [];
-    athletes.forEach(athlete => {
+    athletesFor_(CONFIG.YEAR, athletes).forEach(athlete => {
       const wasFlagged = !!athlete.needsReauth;
       try {
         const token = refreshAccessToken_(athlete);
