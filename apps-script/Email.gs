@@ -98,18 +98,22 @@ function runWeekly_(testOnly, options) {
     ? [ownerEmail_()]
     : athletes.filter(a => a.email).map(a => a.email);
 
+  // One message for everyone: addresses go in BCC so nobody sees anyone else's.
   let sent = 0;
-  recipients.forEach(to => {
+  if (recipients.length) {
+    const owner = ownerEmail_();
+    const bcc = recipients.filter(e => e.toLowerCase() !== owner.toLowerCase());
     try {
-      const message = { to: to, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: CONFIG.CHALLENGE_NAME };
+      const message = { to: owner, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: CONFIG.CHALLENGE_NAME };
+      if (bcc.length) message.bcc = bcc.join(',');
       if (map) message.inlineImages = { routemap: map };
       MailApp.sendEmail(message);
-      sent++;
+      sent = recipients.length;
     } catch (err) {
-      console.error('Email to ' + to + ' failed: ' + err.message);
+      console.error('Email failed: ' + err.message);
     }
-  });
-  console.log('Sent ' + sent + '/' + recipients.length + ' emails. Remaining daily quota: ' + MailApp.getRemainingDailyQuota());
+  }
+  console.log('Sent to ' + sent + '/' + recipients.length + ' recipients. Remaining daily quota: ' + MailApp.getRemainingDailyQuota());
 
   if (!testOnly && sent > 0) {
     setFlags_(cel.flagsToSet);
@@ -118,7 +122,7 @@ function runWeekly_(testOnly, options) {
   }
   const delivered = sent > 0;
   if (!testOnly && sent < recipients.length) {
-    alertOwner_('Weekly email not fully sent', 'Sent ' + sent + ' of ' + recipients.length + '. See Executions in the Apps Script editor.');
+    alertOwner_('Weekly email not sent', 'Nobody received it. See Executions in the Apps Script editor.');
   }
   return delivered;
 }
