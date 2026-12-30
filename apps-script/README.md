@@ -6,7 +6,7 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 |---|---|
 | Invite link: friend enters name + email, authorises Strava | `Web.gs` web app |
 | Daily activity sync (~21:00 London) | `syncActivities` → `Activities` tab (same columns as before, so `index.html` is unchanged) |
-| Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp) |
+| Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp): one message to you, everyone else in BCC |
 | Celebrations | Weekly email becomes a celebration when the group reaches **athletes × year km** (5 × 2,027 = 10,135 for 2027), and a banner appears for each athlete who reaches **year km** individually. Each is sent once. |
 | Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026, 13,500 km for 2027). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
 | Route | `ROUTES` in `Config.gs`, one per year: North Pole to Equator (2026), Tokyo to London (2027). The date picks it. The dashboard has a matching copy and switches to 2027 at 21:05 on 3 January 2027 (preview with `?year=2027&demo=8000`). |
