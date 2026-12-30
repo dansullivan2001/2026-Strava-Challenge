@@ -153,13 +153,14 @@ function routeMap_(stats) {
     path(stops, '0x777777cc', 3);
     const here = pointAlong_(stops, stats.groupTotal);
     if (stats.groupTotal > 0) path(stops.filter(s => s.km <= stats.groupTotal).concat([here]), '0xfc4c02ff', 6);
+    // The group's pin goes first, in the default style: a style needs a letter or digit label,
+    // and once one is set it applies to every marker added after it.
+    map.addMarker(here.lat, here.lon);
     stats.athletes.forEach(a => {
       const p = pointAlong_(stops, a.ytd * ROUTES[CONFIG.YEAR].dotScale);
       map.setMarkerStyle(Maps.StaticMap.MarkerSize.MID, '0x' + athleteColour_(a.name).slice(1), athleteLetter_(a.name));
       map.addMarker(p.lat, p.lon);
     });
-    map.setMarkerStyle(Maps.StaticMap.MarkerSize.DEFAULT, '0xfc4c02', '');
-    map.addMarker(here.lat, here.lon);
     return map.getBlob().setName('route.png');
   } catch (err) {
     console.error('Route map failed: ' + err.message);
