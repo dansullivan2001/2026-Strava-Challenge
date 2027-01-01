@@ -186,9 +186,33 @@ function bidReminder_(testOnly) {
 }
 
 /**
- * Run by hand, once: copies 2026 activities for people who joined after 2026 closed, so that
- * they have a level for January. Their rows sit in Activities with everyone else's. The 2026
- * results do not change: the dashboard drops people who were not in that season.
+ * Copies one calendar year of a person's activities into Activities, skipping any already there.
+ * Used for the year before someone joins, which gives them a level. Works even if that year is closed.
+ * Returns how many rows were added.
+ */
+function importYear_(athlete, year) {
+  const acts = fetchActivities_(refreshAccessToken_(athlete),
+    Date.UTC(year, 0, 1) / 1000, Date.UTC(year + 1, 0, 2) / 1000);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) throw new Error('A sync is running. Try again in a minute.');
+  try {
+    const sheet = ensureActivitiesSheet_();
+    const seen = existingActivityIds_(sheet);
+    const rows = acts
+      .filter(act => !act.private && act.visibility !== 'only_me' && !seen.has(String(act.id)))
+      .map(act => activityRow_(athlete, act))
+      .filter(row => row[6].slice(0, 4) === String(year));
+    appendRows_(sheet, rows);
+    return rows.length;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Run by hand if needed: copies 2026 activities for people who joined after 2026 closed.
+ * Their rows sit in Activities with everyone else's. The 2026 results do not change:
+ * the dashboard drops people who were not in that season.
  * Logs each person's bid link (visible only in your execution log).
  */
 function add2026HistoryForNewJoiners() {
@@ -197,26 +221,8 @@ function add2026HistoryForNewJoiners() {
   const joiners = all.filter(a => !in2026.has(a.id));
   if (!joiners.length) { console.log('No new joiners.'); return; }
 
-  const fetched = joiners.map(a => ({
-    athlete: a,
-    acts: fetchActivities_(refreshAccessToken_(a), Date.UTC(2026, 0, 1) / 1000, Date.UTC(2027, 0, 2) / 1000),
-  }));
-
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(60000)) throw new Error('A sync is running. Try again in a minute.');
-  try {
-    const sheet = ensureActivitiesSheet_();
-    const seen = existingActivityIds_(sheet);
-    fetched.forEach(f => {
-      const rows = f.acts
-        .filter(act => !act.private && act.visibility !== 'only_me' && !seen.has(String(act.id)))
-        .map(act => activityRow_(f.athlete, act))
-        .filter(row => row[6].slice(0, 4) === '2026');
-      appendRows_(sheet, rows);
-      console.log(f.athlete.name + ': added ' + rows.length + ' activities from 2026.');
-    });
-  } finally {
-    lock.releaseLock();
-  }
-  joiners.forEach(a => console.log(a.name + ' bid link: ' + bidUrl_(a)));
+  joiners.forEach(a => {
+    console.log(a.name + ': added ' + importYear_(a, 2026) + ' activities from 2026.');
+    console.log(a.name + ' bid link: ' + bidUrl_(a));
+  });
 }

@@ -40,7 +40,7 @@ function inviteForm_(p) {
   const body =
     '<h1>Join the ' + esc_(CONFIG.CHALLENGE_NAME) + '</h1>' +
     '<p>Connect your Strava account so your runs and rides count towards the group target, ' +
-    'and get the weekly summary email. Only your public activities are read.</p>' +
+    'and get the weekly summary email. Only your public activities are read, including last year\'s, and they are listed in the challenge\'s public sheet.</p>' +
     '<form id="f">' +
     '<label for="n">Your name (as shown on the dashboard)</label><input id="n" maxlength="60" required>' +
     '<label for="e">Email for the weekly summary</label><input id="e" type="email" maxlength="120" required>' +
@@ -115,6 +115,15 @@ function handleCallback_(p) {
   } catch (err) {
     console.error('Backfill failed for ' + athlete.name + ': ' + err.message);
     note = '<p class="small">Your activities will appear after the next daily sync.</p>';
+  }
+  // Last year too, for someone new, so that they have a bid level straight away.
+  if (!existing) {
+    try {
+      importYear_(athlete, Number(todayIso_().slice(0, 4)) - 1);
+    } catch (err) {
+      console.error('Last year not imported for ' + athlete.name + ': ' + err.message);
+      alertOwner_('Last year not imported', athlete.name + ': ' + err.message);
+    }
   }
 
   return pageShell_('Connected',
