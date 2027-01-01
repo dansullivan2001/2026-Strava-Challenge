@@ -23,6 +23,7 @@ Private data (Strava tokens, emails, secrets, celebration flags) is in **Script 
 - **Level**: average effort km a week over the 8 weeks ending the Sunday before the reminder, never below 10. New joiners need 4 weeks of history. It is fixed the first time it is worked out for a month.
 - **Bid week**: the first full Monday to Sunday of the month. Bids are open from the Friday before until midnight on the Sunday. `sendBidReminder` emails each person their own link on the Friday; the weekly email (one message for everyone) only reminds them to use it.
 - **Points**: hit the bid in bid week for 100 x (bid / level)², with bid / level counting up to 2. Each later week that reaches the bid again scores the same x (actual / bid), up to 1.5. A missed bid week makes later weeks worth half.
+- `points.html` explains the rules to players; keep it in step with `BID_RULES_`.
 - Bids are stored in the `Bids` tab, which is public like `Activities`, so bids can be seen before they close. Anyone who has a person's link can bid as them.
 
 ### Adding it to a running deployment
