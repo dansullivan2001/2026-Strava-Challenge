@@ -346,7 +346,9 @@ function bidTable_(activities, bids, today, rules) {
     r.total += s.points;
     if (b.month === month) { r.goal = b.goal; r.status = s.status; r.monthPoints = s.points; }
   });
-  rows.forEach(r => { r.weekKm = effortWeek_(activities, r.name, weekStart, rules); });
+  // Before the first bid week there is no week that counts yet.
+  const scoring = !!month && bidMonday_(month) <= today;
+  rows.forEach(r => { r.weekKm = scoring ? effortWeek_(activities, r.name, weekStart, rules) : null; });
   return {
     month: month,
     rows: Array.from(rows.values()).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
@@ -371,7 +373,7 @@ function biddingSection_(bidding, box) {
       html += '<tr style="border-top:1px solid #eee;">' +
         '<td style="' + cell + 'font-weight:bold;">' + esc_(r.name) + '</td>' +
         '<td style="' + cell + '">' + (r.goal === null ? 'no bid' : fmt1_(r.goal) + ' km ' + label[r.status]) + '</td>' +
-        '<td style="' + cell + '">' + fmt1_(r.weekKm) + ' km</td>' +
+        '<td style="' + cell + '">' + (r.weekKm === null ? '–' : fmt1_(r.weekKm) + ' km') + '</td>' +
         '<td style="' + cell + '">' + fmtInt_(r.monthPoints) + '</td>' +
         '<td style="' + cell + 'font-weight:bold;">' + fmtInt_(r.total) + '</td></tr>';
     });
