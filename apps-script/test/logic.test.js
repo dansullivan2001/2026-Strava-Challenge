@@ -337,4 +337,102 @@ test('activity types match the dashboard', () => {
   assert.deepStrictEqual(Array.from(CONFIG.WALKING_TYPES), Array.from(walk));
 });
 
+const bidRules = Object.assign({ includedTypes: CONFIG.INCLUDED_TYPES }, L('BID_RULES_'));
+const run = (athlete, date, distance, type) => ({ athlete, date, distance, type: type || 'Run' });
+// Eight weeks of `km` a week, ending Sunday 27 December 2026 (the level for January 2027).
+const history = (name, km) => Array.from({ length: 8 }, (_, i) => run(name, L('addDays_')('2026-11-02', 7 * i), km));
+
+test('bid weeks: first full week of the month, bids open Friday to Sunday', () => {
+  assert.strictEqual(L('bidMonday_')('2027-01'), '2027-01-04');
+  assert.strictEqual(L('bidMonday_')('2027-02'), '2027-02-01');
+  const w = d => L('bidWindow_')(d, bidRules);
+  assert.strictEqual(w('2026-12-31').open, false);
+  assert.strictEqual(w('2027-01-01').open, true);
+  assert.strictEqual(w('2027-01-03').open, true);
+  assert.strictEqual(w('2027-01-04').open, false);
+  assert.strictEqual(w('2027-01-04').month, '2027-02');
+  assert.strictEqual(w('2027-01-29').open, true);
+  assert.strictEqual(w('2026-06-01').month, '2027-01'); // nothing before the first month
+});
+
+test('level: effort km across the year boundary, floor, new joiners', () => {
+  const lvl = acts => L('level_')(acts, 'Ann', '2027-01-04', bidRules);
+  assert.strictEqual(lvl(history('Ann', 40)), 40);
+  // A ride counts a third, a swim four times, a walk not at all, and 28 December is too late.
+  const mixed = history('Ann', 30).concat([
+    run('Ann', '2026-12-22', 240, 'Ride'), run('Ann', '2026-12-22', 2, 'Swim'),
+    run('Ann', '2026-12-22', 50, 'Walk'), run('Ann', '2026-12-28', 500)]);
+  assert.ok(Math.abs(lvl(mixed) - 41) < 1e-9);
+  assert.strictEqual(lvl([run('Ann', '2026-01-01', 5)]), 10); // long quiet spell: floor
+  assert.strictEqual(lvl([run('Ann', '2026-12-08', 60)]), null); // three weeks of history
+  assert.strictEqual(lvl([run('Ann', '2026-12-01', 60)]), 15); // four weeks
+  assert.strictEqual(lvl([]), null);
+});
+
+test('bid points: progressive, capped at double', () => {
+  const p = g => L('bidPoints_')(g, 40, bidRules);
+  assert.strictEqual(p(20), 25);
+  assert.strictEqual(p(40), 100);
+  assert.strictEqual(p(60), 225);
+  assert.strictEqual(p(80), 400);
+  assert.strictEqual(p(200), 400);
+});
+
+const bid = { name: 'Ann', month: '2027-01', goal: 60, level: 40 };
+const score = (acts, today) => L('monthScore_')(acts, bid, today, bidRules);
+
+test('month score: hit, later weeks in proportion and capped, short week scores nothing', () => {
+  const acts = [
+    run('Ann', '2027-01-04', 60),  // bid week: 225
+    run('Ann', '2027-01-11', 72),  // 270
+    run('Ann', '2027-01-18', 59),  // short: 0
+    run('Ann', '2027-01-31', 300), // week of 25 January, capped: 337.5
+    run('Ann', '2027-02-01', 90),  // February's bid week: not January's
+  ];
+  assert.strictEqual(score(acts, '2027-01-05').status, 'hit');
+  assert.strictEqual(score(acts, '2027-01-10').points, 225);
+  assert.strictEqual(score(acts, '2027-01-17').points, 495);
+  assert.strictEqual(score(acts, '2027-02-07').points, 832.5);
+});
+
+test('month score: a missed bid week halves the later weeks', () => {
+  const acts = [run('Ann', '2027-01-04', 59), run('Ann', '2027-01-11', 60)];
+  assert.strictEqual(score(acts, '2027-01-10').status, 'pending'); // Sunday: still time
+  assert.strictEqual(score(acts, '2027-01-11').status, 'missed');
+  assert.strictEqual(score(acts, '2027-01-17').points, 112.5);
+});
+
+const bids = [bid, { name: 'Bob', month: '2027-01', goal: 20, level: 20 }, { name: 'Ann', month: '2027-02', goal: 40, level: 40 }];
+const bidActs = [run('Ann', '2027-01-05', 61), run('Bob', '2027-01-12', 90, 'Ride'), run('Ann', '2027-02-02', 40)];
+
+test('bid league and email section', () => {
+  const t = L('bidTable_')(bidActs, bids, '2027-02-07', bidRules);
+  assert.strictEqual(t.month, '2027-02');
+  assert.deepStrictEqual(Array.from(t.rows, r => [r.name, r.total, r.monthPoints].join()), ['Ann,325,100', 'Bob,75,0']);
+
+  const s = L('computeStats')([], athletes, baseOpts);
+  const mail = today => L('buildEmail')(s, L('decideCelebrations')(s, []), {
+    dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: 'x',
+    bidding: { table: L('bidTable_')(bidActs, bids, today, bidRules), window: L('bidWindow_')(today, bidRules), today },
+  }).html;
+  assert.ok(mail('2027-01-31').includes('Enter your bid'));
+  assert.ok(mail('2027-01-31').includes('{{BID_LINK}}'));
+  assert.ok(!mail('2027-01-24').includes('{{BID_LINK}}'));
+  assert.ok(mail('2027-01-24').includes('Monthly bid week'));
+});
+
+test('dashboard bid scoring matches Logic.gs', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+  const page = vm.createContext({});
+  vm.runInContext(html.split('// BIDS-START')[1].split('// BIDS-END')[0], page);
+  const rules = vm.runInContext('BID_RULES', page);
+  ['MAX_STRETCH', 'MAX_OVER', 'MISSED_SHARE'].forEach(k => assert.strictEqual(rules[k], bidRules[k], k));
+  assert.strictEqual(JSON.stringify(rules.FACTORS), JSON.stringify(bidRules.FACTORS));
+  ['2027-01-02', '2027-01-08', '2027-01-17', '2027-01-31', '2027-02-07'].forEach(today => {
+    assert.strictEqual(
+      JSON.stringify(vm.runInContext('bidTable', page)(bidActs, bids, today, CONFIG.INCLUDED_TYPES)),
+      JSON.stringify(L('bidTable_')(bidActs, bids, today, bidRules)), today);
+  });
+});
+
 console.log('\n' + passed + ' tests passed');

@@ -56,8 +56,9 @@ function alertOwner_(subject, body) {
   }
 }
 
+// getUrl() can return the owner-only /dev address, so prefer the deployed /exec URL if set.
+function webAppUrl_() { return props_().getProperty('WEB_APP_URL') || ScriptApp.getService().getUrl(); }
+
 function inviteUrl_() {
-  // getUrl() can return the owner-only /dev address, so prefer the deployed /exec URL if set.
-  const base = props_().getProperty('WEB_APP_URL') || ScriptApp.getService().getUrl();
-  return base + '?key=' + encodeURIComponent(props_().getProperty('INVITE_KEY') || '');
+  return webAppUrl_() + '?key=' + encodeURIComponent(props_().getProperty('INVITE_KEY') || '');
 }

@@ -10,10 +10,13 @@ function setup() {
 
   ScriptApp.getProjectTriggers().forEach(t => {
     const fn = t.getHandlerFunction();
-    if (fn === 'syncActivities' || fn === 'sendWeeklyEmail' || fn === 'launch2027') ScriptApp.deleteTrigger(t);
+    if (fn === 'syncActivities' || fn === 'sendWeeklyEmail' || fn === 'launch2027' || fn === 'sendBidReminder') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('syncActivities').timeBased().everyDays(1).atHour(21).create();
   ScriptApp.newTrigger('sendWeeklyEmail').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(21).create();
+
+  // Only sends on the Friday before a bid week.
+  ScriptApp.newTrigger('sendBidReminder').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(18).create();
 
   // The 2026 results email, at midnight as the year ends.
   if (CONFIG.YEAR === 2026 && Date.now() < Date.UTC(2027, 0, 1)) scheduleNewYearEmail();

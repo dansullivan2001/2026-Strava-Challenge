@@ -92,16 +92,19 @@ function runWeekly_(testOnly, options) {
     routeDescription: CONFIG.ROUTE_DESCRIPTION,
     challengeName: CONFIG.CHALLENGE_NAME,
     newYear: newYear,
+    bidding: CONFIG.YEAR >= 2027 && !newYear ? biddingNow_() : null,
   });
 
   const recipients = testOnly
-    ? [ownerEmail_()]
-    : athletes.filter(a => a.email).map(a => a.email);
+    ? [{ email: ownerEmail_(), athlete: athletes.find(a => a.email === ownerEmail_()) }]
+    : athletes.filter(a => a.email).map(a => ({ email: a.email, athlete: a }));
 
   let sent = 0;
-  recipients.forEach(to => {
+  recipients.forEach(r => {
+    const to = r.email;
     try {
-      const message = { to: to, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: CONFIG.CHALLENGE_NAME };
+      const html = withBidLink_(mail.html, r.athlete);
+      const message = { to: to, subject: mail.subject, body: mail.text, htmlBody: html, name: CONFIG.CHALLENGE_NAME };
       if (map) message.inlineImages = { routemap: map };
       MailApp.sendEmail(message);
       sent++;

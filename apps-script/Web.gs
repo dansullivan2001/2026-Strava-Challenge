@@ -9,6 +9,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
     if (p.code || p.error) return handleCallback_(p);
+    if (p.bid) return bidForm_(p.bid);
     return inviteForm_(p);
   } catch (err) {
     console.error(err && err.stack || err);
@@ -104,6 +105,7 @@ function handleCallback_(p) {
     refreshToken: tokens.refresh_token,
     joinedAt: existing ? existing.joinedAt : new Date().toISOString(),
     needsReauth: false,
+    bidToken: existing ? existing.bidToken : undefined,
   };
   saveAthlete_(athlete);
 
