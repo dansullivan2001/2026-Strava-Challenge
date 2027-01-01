@@ -23,6 +23,11 @@ function listAthletes_() {
 }
 
 function saveAthlete_(a) {
+  // A copy read before the bid link was created must not erase it.
+  if (!a.bidToken) {
+    const old = props_().getProperty(ATHLETE_PREFIX_ + a.id);
+    if (old) a.bidToken = JSON.parse(old).bidToken;
+  }
   props_().setProperty(ATHLETE_PREFIX_ + a.id, JSON.stringify(a));
 }
 
@@ -56,8 +61,9 @@ function alertOwner_(subject, body) {
   }
 }
 
+// getUrl() can return the owner-only /dev address, so prefer the deployed /exec URL if set.
+function webAppUrl_() { return props_().getProperty('WEB_APP_URL') || ScriptApp.getService().getUrl(); }
+
 function inviteUrl_() {
-  // getUrl() can return the owner-only /dev address, so prefer the deployed /exec URL if set.
-  const base = props_().getProperty('WEB_APP_URL') || ScriptApp.getService().getUrl();
-  return base + '?key=' + encodeURIComponent(props_().getProperty('INVITE_KEY') || '');
+  return webAppUrl_() + '?key=' + encodeURIComponent(props_().getProperty('INVITE_KEY') || '');
 }

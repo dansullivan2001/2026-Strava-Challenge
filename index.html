@@ -450,6 +450,27 @@
       </div>
     </div>
 
+    <!-- Monthly bid week (group only, from 2027) -->
+    <div class="card" id="bid-card" style="display:none">
+      <div class="card-title" id="bid-title">🎯 Monthly Bid Week</div>
+      <div class="race-sub">Bid before the first full week of the month; hit it then and in later weeks to score. Distances are effort km: bike counts a third, e-bike and snow a fifth, swim four times.</div>
+      <div style="overflow-x:auto">
+        <table class="lb">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Athlete</th>
+              <th>Bid</th>
+              <th>This Week</th>
+              <th>This Month</th>
+              <th>Year</th>
+            </tr>
+          </thead>
+          <tbody id="bid-body"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Weekly pace (group only) -->
     <div class="card" id="pace-card">
       <div class="card-title">Weekly Pace vs Target (per athlete)</div>
@@ -1231,6 +1252,108 @@ function renderPace() {
 }
 
 // ─────────────────────────────────────────
+// MONTHLY BID WEEK
+// Mirrors the bid functions in apps-script/Logic.gs and BID_RULES_ in Config.gs (a test checks).
+// ─────────────────────────────────────────
+// BIDS-START
+const BID_RULES = {
+  MAX_STRETCH: 2,
+  MAX_OVER: 1.5,
+  MISSED_SHARE: 0.5,
+  FACTORS: {
+    ride: 1 / 3, virtualride: 1 / 3, gravelride: 1 / 3, mountainbikeride: 1 / 3,
+    ebikeride: 1 / 5, emountainbikeride: 1 / 5,
+    alpineski: 1 / 5, backcountryski: 1 / 5, nordicski: 1 / 5, snowboard: 1 / 5,
+    swim: 4,
+  },
+};
+
+const isoAdd = (iso, n) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
+const isoMonday = iso => isoAdd(iso, -((new Date(iso).getUTCDay() + 6) % 7));
+const bidMonday = month => { const m = isoMonday(month + '-01'); return m === month + '-01' ? m : isoAdd(m, 7); };
+const nextMonth = month => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 7);
+
+function effortWeek(acts, name, monday, types) {
+  const end = isoAdd(monday, 6);
+  return acts.reduce((sum, a) => {
+    const type = a.type.toLowerCase();
+    if (a.athlete !== name || a.date < monday || a.date > end || !types.includes(type)) return sum;
+    const f = BID_RULES.FACTORS[type];
+    return sum + a.distance * (f === undefined ? 1 : f);
+  }, 0);
+}
+
+function monthScore(acts, bid, today, types) {
+  const monday = bidMonday(bid.month);
+  const end = bidMonday(nextMonth(bid.month));
+  const base = 100 * Math.min(bid.goal / bid.level, BID_RULES.MAX_STRETCH) ** 2;
+  const met = km => km >= bid.goal - 1e-9;
+  const hit = met(effortWeek(acts, bid.name, monday, types));
+  let points = hit ? base : 0;
+  for (let w = isoAdd(monday, 7); w < end && w <= today; w = isoAdd(w, 7)) {
+    const km = effortWeek(acts, bid.name, w, types);
+    if (met(km)) points += (hit ? 1 : BID_RULES.MISSED_SHARE) * base * Math.min(km / bid.goal, BID_RULES.MAX_OVER);
+  }
+  return { status: hit ? 'hit' : today > isoAdd(monday, 6) ? 'missed' : 'pending', points };
+}
+
+function bidTable(acts, bids, today, types) {
+  const mine = bids.filter(b => b.month.slice(0, 4) === today.slice(0, 4));
+  const months = [...new Set(mine.map(b => b.month))].sort();
+  const started = months.filter(m => bidMonday(m) <= today);
+  const month = started.length ? started[started.length - 1] : months[0] || '';
+  const rows = new Map();
+  mine.forEach(b => {
+    if (!rows.has(b.name)) rows.set(b.name, { name: b.name, total: 0, goal: null, status: null, monthPoints: 0, weekKm: 0 });
+    const r = rows.get(b.name);
+    const s = monthScore(acts, b, today, types);
+    r.total += s.points;
+    if (b.month === month) { r.goal = b.goal; r.status = s.status; r.monthPoints = s.points; }
+  });
+  rows.forEach(r => { r.weekKm = effortWeek(acts, r.name, isoMonday(today), types); });
+  return { month, rows: [...rows.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)) };
+}
+// BIDS-END
+
+let bids = [];
+let bidActivities = []; // every row, including people later dropped from a finished season
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function loadBids() {
+  if (YEAR < 2027) return;
+  try {
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Bids`;
+    const rows = parseCSV(await (await fetch(url)).text());
+    // gviz returns the first tab when the one asked for does not exist, so check the headings.
+    if (!rows.length || rows[0][0] !== 'Name' || rows[0][1] !== 'Month') return;
+    bids = rows.slice(1)
+      .map(r => ({ name: r[0].trim(), month: r[1], goal: parseFloat(r[2]), level: parseFloat(r[3]) }))
+      .filter(b => b.name && b.goal > 0 && b.level > 0);
+  } catch (e) { console.warn('Bids not loaded', e); }
+}
+
+function renderBids(key) {
+  const card = document.getElementById('bid-card');
+  const pad = n => String(n).padStart(2, '0');
+  const today = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}-${pad(NOW.getDate())}`;
+  const t = bidTable(bidActivities, bids, today, INCL_TYPES);
+  if (key !== 'group' || !t.rows.length) { card.style.display = 'none'; return; }
+  const label = { hit: '✅', missed: '❌', pending: bidMonday(t.month) <= today ? '⏳' : '' };
+  const monthName = new Date(t.month + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
+  document.getElementById('bid-title').textContent = `🎯 Monthly Bid Week — ${monthName}`;
+  document.getElementById('bid-body').innerHTML = t.rows.map((r, i) => `
+    <tr>
+      <td><span class="rank-chip ${['rank-1','rank-2','rank-3'][i] || ''}">${i+1}</span></td>
+      <td class="ath-name">${esc(shortName(r.name))}</td>
+      <td>${r.goal === null ? 'no bid' : `${r.goal.toFixed(1)} km ${label[r.status]}`}</td>
+      <td>${r.weekKm.toFixed(1)} km</td>
+      <td>${Math.round(r.monthPoints)}</td>
+      <td><strong>${Math.round(r.total)}</strong></td>
+    </tr>`).join('');
+  card.style.display = '';
+}
+
+// ─────────────────────────────────────────
 // APPLY FILTER
 // ─────────────────────────────────────────
 function applyFilter(key) {
@@ -1244,6 +1367,7 @@ function applyFilter(key) {
   const isGroup = key === 'group';
   document.getElementById('pace-card').style.display    = isGroup ? '' : 'none';
   renderRace();
+  renderBids(key);
   renderWalkers();
   document.getElementById('tracker-card').style.display = isGroup ? '' : 'none';
 }
@@ -1309,7 +1433,8 @@ function renderSeasonLabels() {
 
 async function init() {
   try {
-    [activities] = await Promise.all([fetchSheet(), loadGroupTarget()]);
+    [activities] = await Promise.all([fetchSheet(), loadGroupTarget(), loadBids()]);
+    bidActivities = activities;
     setUpAthletes();
     renderSeasonLabels();
     renderSeasonLink();
@@ -1331,6 +1456,7 @@ async function init() {
     renderChart('group');
     renderLeaderboard('group');
     renderRace();
+    renderBids('group');
     renderWalkers();
     renderTracker();
     renderPace();

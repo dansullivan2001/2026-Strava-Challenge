@@ -9,6 +9,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
     if (p.code || p.error) return handleCallback_(p);
+    if (p.bid) return bidForm_(p.bid);
     return inviteForm_(p);
   } catch (err) {
     console.error(err && err.stack || err);

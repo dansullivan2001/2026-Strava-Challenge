@@ -246,6 +246,146 @@ function athletesFor_(year, athletes) {
   return year === 2026 ? athletes.filter(a => !(a.joinedAt >= '2026-12-28')) : athletes;
 }
 
+// ── Monthly bid week ─────────────────────────────────────────────────────
+// rules = BID_RULES_ plus includedTypes. Months are 'YYYY-MM'.
+
+function effortKm_(act, rules) {
+  const type = String(act.type || '').toLowerCase();
+  if (rules.includedTypes.indexOf(type) === -1) return 0;
+  const f = rules.FACTORS[type];
+  return (Number(act.distance) || 0) * (f === undefined ? 1 : f);
+}
+
+/** The Monday of the first full week of a month. */
+function bidMonday_(month) {
+  const first = month + '-01';
+  const mon = mondayOf_(first);
+  return mon === first ? mon : addDays_(mon, 7);
+}
+
+function nextMonth_(month) {
+  const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
+  return m === 12 ? (y + 1) + '-01' : y + '-' + pad2_(m + 1);
+}
+
+/** The next bid week that has not started. Bids are open from the Friday to the Sunday before it. */
+function bidWindow_(today, rules) {
+  let month = today.slice(0, 7);
+  if (bidMonday_(month) <= today) month = nextMonth_(month);
+  if (month < rules.FIRST_MONTH) month = rules.FIRST_MONTH;
+  const monday = bidMonday_(month);
+  const opens = addDays_(monday, -3);
+  return { month: month, monday: monday, opens: opens, closes: addDays_(monday, -1), open: today >= opens && today < monday };
+}
+
+/** Effort km one person did in the week starting on `monday`. */
+function effortWeek_(activities, name, monday, rules) {
+  const end = addDays_(monday, 6);
+  return activities.reduce((sum, a) =>
+    a.athlete === name && a.date >= monday && a.date <= end ? sum + effortKm_(a, rules) : sum, 0);
+}
+
+/**
+ * Average effort km a week over the weeks ending the Sunday before the bid reminder,
+ * or null if the person does not yet have enough history.
+ */
+function level_(activities, name, bidMonday, rules) {
+  const lastWeek = addDays_(bidMonday, -14);
+  let first = null;
+  activities.forEach(a => {
+    if (a.athlete === name && effortKm_(a, rules) > 0 && (!first || a.date < first)) first = a.date;
+  });
+  if (!first) return null;
+  const history = Math.round((parseIso_(lastWeek) - parseIso_(mondayOf_(first))) / (7 * 86400000)) + 1;
+  const weeks = Math.min(rules.LEVEL_WEEKS, history);
+  if (weeks < rules.MIN_WEEKS) return null;
+  let sum = 0;
+  for (let i = 0; i < weeks; i++) sum += effortWeek_(activities, name, addDays_(lastWeek, -7 * i), rules);
+  return Math.max(rules.LEVEL_FLOOR, sum / weeks);
+}
+
+/** What hitting `goal` in bid week is worth. */
+function bidPoints_(goal, level, rules) {
+  const stretch = Math.min(goal / level, rules.MAX_STRETCH);
+  return 100 * stretch * stretch;
+}
+
+/** One person's month: bid = { name, month, goal, level }. Counts activities up to `today`. */
+function monthScore_(activities, bid, today, rules) {
+  const monday = bidMonday_(bid.month);
+  const end = bidMonday_(nextMonth_(bid.month));
+  const base = bidPoints_(bid.goal, bid.level, rules);
+  const met = km => km >= bid.goal - 1e-9;
+  const bidWeekKm = effortWeek_(activities, bid.name, monday, rules);
+  const hit = met(bidWeekKm);
+  const status = hit ? 'hit' : today > addDays_(monday, 6) ? 'missed' : 'pending';
+  let points = hit ? base : 0;
+  for (let w = addDays_(monday, 7); w < end && w <= today; w = addDays_(w, 7)) {
+    const km = effortWeek_(activities, bid.name, w, rules);
+    if (met(km)) points += (hit ? 1 : rules.MISSED_SHARE) * base * Math.min(km / bid.goal, rules.MAX_OVER);
+  }
+  return { status: status, points: points };
+}
+
+/**
+ * The league for today's year. `month` is the latest bid month that has started
+ * (or the first one with bids). Returns { month, rows } with rows ranked by total points.
+ */
+function bidTable_(activities, bids, today, rules) {
+  const year = today.slice(0, 4);
+  const mine = bids.filter(b => b.month.slice(0, 4) === year);
+  const months = Array.from(new Set(mine.map(b => b.month))).sort();
+  const started = months.filter(m => bidMonday_(m) <= today);
+  const month = started.length ? started[started.length - 1] : months[0] || '';
+  const weekStart = mondayOf_(today);
+  const rows = new Map();
+  mine.forEach(b => {
+    if (!rows.has(b.name)) rows.set(b.name, { name: b.name, total: 0, goal: null, status: null, monthPoints: 0, weekKm: 0 });
+    const r = rows.get(b.name);
+    const s = monthScore_(activities, b, today, rules);
+    r.total += s.points;
+    if (b.month === month) { r.goal = b.goal; r.status = s.status; r.monthPoints = s.points; }
+  });
+  rows.forEach(r => { r.weekKm = effortWeek_(activities, r.name, weekStart, rules); });
+  return {
+    month: month,
+    rows: Array.from(rows.values()).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
+  };
+}
+
+/**
+ * Email section. bidding = { table, window, today }. The weekly email is one message for
+ * everyone, so it carries no personal link: those go out in the bid reminder.
+ */
+function biddingSection_(bidding, box) {
+  const t = bidding.table, w = bidding.window;
+  let html = '<div style="' + box + 'padding:20px;"><h2 style="color:#FC4C02;margin-top:0;">🎯 Monthly bid week</h2>';
+  if (t.rows.length) {
+    const started = bidMonday_(t.month) <= bidding.today;
+    const label = { hit: '✅ hit', missed: '❌ missed', pending: started ? '⏳ in progress' : 'entered' };
+    const cell = 'padding:8px 5px;';
+    html += '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+      '<tr style="color:#999;font-size:11px;text-align:left;"><th style="' + cell + '">Who</th><th style="' + cell + '">Bid</th>' +
+      '<th style="' + cell + '">This week</th><th style="' + cell + '">This month</th><th style="' + cell + '">Year</th></tr>';
+    t.rows.forEach(r => {
+      html += '<tr style="border-top:1px solid #eee;">' +
+        '<td style="' + cell + 'font-weight:bold;">' + esc_(r.name) + '</td>' +
+        '<td style="' + cell + '">' + (r.goal === null ? 'no bid' : fmt1_(r.goal) + ' km ' + label[r.status]) + '</td>' +
+        '<td style="' + cell + '">' + fmt1_(r.weekKm) + ' km</td>' +
+        '<td style="' + cell + '">' + fmtInt_(r.monthPoints) + '</td>' +
+        '<td style="' + cell + 'font-weight:bold;">' + fmtInt_(r.total) + '</td></tr>';
+    });
+    html += '</table><p style="font-size:11px;color:#999;margin:8px 0 0;">Effort km. Anything uploaded after this email still counts.</p>';
+  }
+  if (w.open) {
+    html += '<p style="margin:14px 0 0;font-size:14px;">Bids for the week of ' + fmtDay_(w.monday) + ' close at midnight at the end of ' +
+      fmtDay_(w.closes) + '. <strong>Use the link in your own bid week email</strong> to enter or change yours.</p>';
+  } else if (!t.rows.length) {
+    html += '<p style="margin:0;font-size:14px;">Bidding for the week of ' + fmtDay_(w.monday) + ' opens on ' + fmtDay_(w.opens) + '.</p>';
+  }
+  return html + '</div>';
+}
+
 // ── Route (fixed-distance routes: map and postcards) ─────────────────────
 
 const ATHLETE_COLOURS_ = {
@@ -290,7 +430,7 @@ function postcard_(s, box) {
 }
 
 /**
- * opts: { dashboardUrl, landmarks, routeBaseKm, challengeName, newYear (optional) }
+ * opts: { dashboardUrl, landmarks, routeBaseKm, challengeName, newYear (optional), bidding (optional) }
  * Returns { subject, html, text }.
  */
 function buildEmail(stats, cel, opts) {
@@ -369,6 +509,7 @@ function buildEmail(stats, cel, opts) {
   });
   weekly += '</table></div>';
   if (!opts.newYear) parts.push(weekly);
+  if (!opts.newYear && opts.bidding) parts.push(biddingSection_(opts.bidding, box));
 
   // Race for the most km, among those who have reached the individual target
   const race = distanceRace_(stats);

@@ -9,12 +9,29 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp): one message to you, everyone else in BCC |
 | Celebrations | Weekly email becomes a celebration when the group reaches **athletes × year km** (5 × 2,027 = 10,135 for 2027), and a banner appears for each athlete who reaches **year km** individually. Each is sent once. |
 | Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026, 13,500 km for 2027). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
+| Monthly bid week | A separate points league from 2027, see [below](#monthly-bid-week). Settings are `BID_RULES_` in `Config.gs`; code is in `Bids.gs` and `Logic.gs`. |
 | Route | `ROUTES` in `Config.gs`, one per year: North Pole to Equator (2026), Tokyo to London (2027). The date picks it. The dashboard has a matching copy and switches to 2027 at 21:05 on 3 January 2027 (preview with `?year=2027&demo=8000`). |
 | Distance race | Once two or more people pass **year km**, the weekly email adds a "Race for the most km" table: those people ranked by distance this year, with the gap to the leader, km added this week and places gained or lost. The subject line announces a change of leader, and the New Year email shows the final standings and the champion. |
 | New Year email | `setup()` books it for 2026 (or run `scheduleNewYearEmail`). It sends the year's results at midnight (London) as the year ends, and no weekly email follows for that year. `sendNewYearEmailTestToMe` previews it. |
 | Biggest walker | Unofficial award for walks and hikes, which count towards nothing else. Kept back until the year ends: the New Year email names the winner and the dashboard then shows the standings. |
 
 Private data (Strava tokens, emails, secrets, celebration flags) is in **Script Properties**, never in the public sheet.
+
+## Monthly bid week
+
+- **Effort km**: runs, paddle sports and anything not listed count 1:1; bike rides 1/3; e-bike, ski and snowboard 1/5; swims x4. Walks do not count.
+- **Level**: average effort km a week over the 8 weeks ending the Sunday before the reminder, never below 10. New joiners need 4 weeks of history. It is fixed the first time it is worked out for a month.
+- **Bid week**: the first full Monday to Sunday of the month. Bids are open from the Friday before until midnight on the Sunday. `sendBidReminder` emails each person their own link on the Friday; the weekly email (one message for everyone) only reminds them to use it.
+- **Points**: hit the bid in bid week for 100 x (bid / level)², with bid / level counting up to 2. Each later week that reaches the bid again scores the same x (actual / bid), up to 1.5. A missed bid week makes later weeks worth half.
+- Bids are stored in the `Bids` tab, which is public like `Activities`, so bids can be seen before they close. Anyone who has a person's link can bid as them.
+
+### Adding it to a running deployment
+
+1. Paste in `Config.gs`, `Logic.gs`, `Web.gs`, `Store.gs`, `Email.gs`, `Setup.gs` and the new `Bids.gs`.
+2. *Deploy → Manage deployments → edit the existing one → Version: New version*. Do **not** create a new deployment: that changes the `/exec` URL.
+3. Run `setup()` to book the Friday trigger.
+4. If someone joined after 2026 closed, run `add2026HistoryForNewJoiners` once so that they have a level.
+5. On a bid weekend, run `sendBidReminderTestToMe`, check the link, then `sendBidReminder`.
 
 ## Setup
 

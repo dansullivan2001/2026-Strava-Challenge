@@ -154,6 +154,24 @@ const ROUTES = {
   },
 };
 
+// Monthly bid week. Keep in step with BID_RULES in index.html (a test checks).
+const BID_RULES_ = {
+  FIRST_MONTH: '2027-01',
+  LEVEL_WEEKS: 8,      // your level = average effort km a week over this many weeks
+  MIN_WEEKS: 4,        // a new joiner needs this much history before bidding
+  LEVEL_FLOOR: 10,
+  MAX_STRETCH: 2,      // goal / level counts up to this
+  MAX_OVER: 1.5,       // later weeks: actual / goal counts up to this
+  MISSED_SHARE: 0.5,   // later weeks are worth this much after a missed bid week
+  // Effort km = km x factor. Types not listed count 1:1 (runs, paddle sports and the rest).
+  FACTORS: {
+    ride: 1 / 3, virtualride: 1 / 3, gravelride: 1 / 3, mountainbikeride: 1 / 3,
+    ebikeride: 1 / 5, emountainbikeride: 1 / 5,
+    alpineski: 1 / 5, backcountryski: 1 / 5, nordicski: 1 / 5, snowboard: 1 / 5,
+    swim: 4,
+  },
+};
+
 const CONFIG = {
   // YEAR, targets, name and route are filled in by applySeason_ below.
   YEAR: 0,
@@ -185,6 +203,7 @@ const CONFIG = {
   WALKING_TYPES: ['walk', 'hike'],
 
   ACTIVITIES_SHEET: 'Activities',
+  BIDS_SHEET: 'Bids',
   CHALLENGE_SHEET: 'Challenge',
 
   // 'activity:read' excludes activities set to "Only You"; 'activity:read_all' would include them.
