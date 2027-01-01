@@ -94,6 +94,7 @@ function runWeekly_(testOnly, options) {
     routeDescription: CONFIG.ROUTE_DESCRIPTION,
     challengeName: CONFIG.CHALLENGE_NAME,
     newYear: newYear,
+    ceremony: CONFIG.AWARDS_CEREMONY[CONFIG.YEAR] || '',
     bidding: CONFIG.YEAR >= 2027 && !newYear ? biddingNow_() : null,
   });
 

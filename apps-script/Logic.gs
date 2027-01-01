@@ -432,7 +432,7 @@ function postcard_(s, box) {
 }
 
 /**
- * opts: { dashboardUrl, landmarks, routeBaseKm, challengeName, newYear (optional), bidding (optional) }
+ * opts: { dashboardUrl, landmarks, routeBaseKm, challengeName, newYear (optional), ceremony (optional), bidding (optional) }
  * Returns { subject, html, text }.
  */
 function buildEmail(stats, cel, opts) {
@@ -449,7 +449,8 @@ function buildEmail(stats, cel, opts) {
       '<h1 style="margin:8px 0;">Happy New Year!</h1>' +
       '<p style="font-size:18px;margin:0;">That is ' + stats.year + ' done: <strong>' + fmtInt_(stats.groupTotal) +
       ' km</strong> together, against a target of ' + target + ' km.</p>' +
-      '<p style="font-size:14px;color:#cccccc;margin:12px 0 0;">The full awards follow at the trophy ceremony on 3 January.</p></div>');
+      (opts.ceremony ? '<p style="font-size:14px;color:#cccccc;margin:12px 0 0;">The full awards follow at the trophy ceremony on ' +
+        esc_(opts.ceremony) + '.</p>' : '') + '</div>');
   }
 
   // Group celebration headline

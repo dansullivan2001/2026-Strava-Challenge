@@ -12,7 +12,7 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | Monthly bid week | A separate points league from 2027, see [below](#monthly-bid-week). Settings are `BID_RULES_` in `Config.gs`; code is in `Bids.gs` and `Logic.gs`. |
 | Route | `ROUTES` in `Config.gs`, one per year: North Pole to Equator (2026), Tokyo to London (2027). The date picks it. The dashboard has a matching copy and switches to 2027 at 21:05 on 3 January 2027 (preview with `?year=2027&demo=8000`). |
 | Distance race | Once two or more people pass **year km**, the weekly email adds a "Race for the most km" table: those people ranked by distance this year, with the gap to the leader, km added this week and places gained or lost. The subject line announces a change of leader, and the New Year email shows the final standings and the champion. |
-| New Year email | `setup()` books it for 2026 (or run `scheduleNewYearEmail`). It sends the year's results at midnight (London) as the year ends, and no weekly email follows for that year. `sendNewYearEmailTestToMe` previews it. |
+| New Year email | `setup()` books it for 2026 (or run `scheduleNewYearEmail`). It sends the year's results at midnight (London) as the year ends, and no weekly email follows for that year. `sendNewYearEmailTestToMe` previews it. Set that year's `AWARDS_CEREMONY` date in `Config.gs` if there is a ceremony to announce. |
 | Biggest walker | Unofficial award for walks and hikes, which count towards nothing else. Kept back until the year ends: the New Year email names the winner and the dashboard then shows the standings. |
 
 Private data (Strava tokens, emails, secrets, celebration flags) is in **Script Properties**, never in the public sheet.
@@ -31,7 +31,7 @@ Private data (Strava tokens, emails, secrets, celebration flags) is in **Script 
 1. Paste in `Config.gs`, `Logic.gs`, `Web.gs`, `Store.gs`, `Email.gs`, `Setup.gs` and the new `Bids.gs`.
 2. *Deploy → Manage deployments → edit the existing one → Version: New version*. Do **not** create a new deployment: that changes the `/exec` URL.
 3. Run `setup()` to book the Friday trigger.
-4. If someone joined after 2026 closed, run `add2026HistoryForNewJoiners` once so that they have a level.
+4. If someone joined after 2026 closed but before this version, run `add2026HistoryForNewJoiners` once so that they have a level. Later joiners get last year imported when they connect.
 5. On a bid weekend, run `sendBidReminderTestToMe`, check the link, then `sendBidReminder`.
 
 ## Setup
