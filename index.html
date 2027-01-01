@@ -453,7 +453,7 @@
     <!-- Monthly bid week (group only, from 2027) -->
     <div class="card" id="bid-card" style="display:none">
       <div class="card-title" id="bid-title">🎯 Monthly Bid Week</div>
-      <div class="race-sub">Bid before the first full week of the month; hit it then and in later weeks to score. Distances are effort km: bike counts a third, e-bike and snow a fifth, swim four times.</div>
+      <div class="race-sub">Bid before the first full week of the month; hit it then and in later weeks to score. Distances are effort km: bike counts a third, e-bike and snow a fifth, swim four times. <a href="points.html" style="color:var(--orange)">How points work →</a></div>
       <div style="overflow-x:auto">
         <table class="lb">
           <thead>
@@ -1150,12 +1150,14 @@ function renderTracker() {
   // ?demo=8000 previews the tracker at that distance.
   const demo  = Number(PARAMS.get('demo'));
   const total = demo > 0 ? demo : totalKm(activities.filter(isEligible));
-  const goal  = groupGoal(total);
+  // The 2027 route ends in London, at the stretch goal, so its bar always runs that far.
+  const toLondon = YEAR === 2027;
+  const goal  = toLondon ? STRETCH_TGT : groupGoal(total);
   const pct   = Math.min(100, (total / goal) * 100);
 
   document.getElementById('tracker-fill').style.width = `${pct}%`;
-  document.getElementById('tracker-pct').textContent = `${fmtKmFull(total)} — ${pct.toFixed(1)}% of ${goal.toLocaleString()} km${goal !== GROUP_TGT ? ' stretch goal' : ''}`;
-  if (goal !== GROUP_TGT) document.getElementById('tracker-end').textContent = `🚀 ${goal.toLocaleString('en-GB')} km`;
+  document.getElementById('tracker-pct').textContent = `${fmtKmFull(total)} — ${pct.toFixed(1)}% of ${goal.toLocaleString()} km${toLondon ? ' to London' : goal !== GROUP_TGT ? ' stretch goal' : ''}`;
+  if (!toLondon && goal !== GROUP_TGT) document.getElementById('tracker-end').textContent = `🚀 ${goal.toLocaleString('en-GB')} km`;
 
   let current = MILESTONES[0], next = MILESTONES[1], currentIdx = 0;
   for (let i = 0; i < MILESTONES.length; i++) {

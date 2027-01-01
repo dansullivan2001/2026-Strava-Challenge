@@ -426,6 +426,17 @@ test('no weekly distance shown before the first bid week', () => {
   assert.strictEqual(week('2027-01-05'), 7);
 });
 
+test('the examples on the rules page are right', () => {
+  const month = (goal, kms) => L('monthScore_')(
+    kms.map((km, i) => run('Ann', L('addDays_')('2027-01-04', 7 * i), km)),
+    { name: 'Ann', month: '2027-01', goal, level: 40 }, '2027-01-31', bidRules).points;
+  assert.strictEqual(month(60, [62, 72, 50, 100]), 832.5);
+  assert.strictEqual(month(60, [55, 60, 75, 40]).toFixed(1), '253.1');
+  assert.strictEqual(month(40, [60, 60, 60, 60]), 550);
+  assert.strictEqual(month(60, [60, 60, 60, 60]), 900);
+  assert.strictEqual(month(65, [60, 60, 60, 60]), 0);
+});
+
 test('dashboard bid scoring matches Logic.gs', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const page = vm.createContext({});
