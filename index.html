@@ -399,11 +399,6 @@
     <!-- Athlete filter -->
     <div class="filter-bar" id="filter-bar">
       <button class="fbtn active" data-key="group">Group</button>
-      <button class="fbtn" data-key="Daniel Sullivan">Daniel S.</button>
-      <button class="fbtn" data-key="Ben Toogood">Ben T.</button>
-      <button class="fbtn" data-key="Daniel Gilderthorp">Daniel G.</button>
-      <button class="fbtn" data-key="Stuart Macnaughtan">Stuart M.</button>
-      <button class="fbtn" data-key="Mark Bowden">Mark B.</button>
     </div>
 
     <!-- Key stats -->
@@ -548,6 +543,8 @@ const NOW        = new Date(Math.max(YEAR_START.getTime(), Math.min(Date.now(), 
 const SEASONS = {
   2026: {
     athletes: 5,
+    // Who took part, spelled as in the sheet. Once the year is over, nobody else is shown or counted.
+    roster: ['Daniel Sullivan','Ben Toogood','Daniel Gilderthorp','Stuart Macnaughtan','Mark Bowden'],
     stretch: 11000,
     from: '🧊 North Pole', to: '🌍 Equator',
     milestones: [ // km from North Pole (90°N) southward. 1° lat ≈ 111 km.
@@ -572,6 +569,8 @@ const SEASONS = {
   },
   2027: {
     athletes: 6, // used until the sheet's Challenge tab reports 2027
+    // Anyone else with activities is added while the year is running: list them here before it ends.
+    roster: ['Daniel Sullivan','Ben Toogood','Daniel Gilderthorp','Stuart Macnaughtan','Mark Bowden',"Adam O'Neale"],
     stretch: 13500,
     from: '🗼 Tokyo', to: '🎡 London',
     globe: true,
@@ -603,7 +602,7 @@ let GROUP_TGT = YEAR === 2026 ? 10130 : SEASON.athletes * YEAR;
 // Group stretch goal, tracked once GROUP_TGT is reached.
 const STRETCH_TGT = SEASON.stretch;
 const IND_TGT    = YEAR;
-const ATHLETES   = ['Daniel Sullivan','Ben Toogood','Daniel Gilderthorp','Stuart Macnaughtan','Mark Bowden'];
+const ATHLETES   = [...SEASON.roster];
 const MILESTONES = SEASON.milestones;
 
 const ATH_COLORS = {
@@ -612,6 +611,7 @@ const ATH_COLORS = {
   'Daniel Gilderthorp': '#4cc9f0',
   'Stuart Macnaughtan': '#f72585',
   'Mark Bowden':        '#a855f7',
+  "Adam O'Neale":       '#f4a261',
 };
 
 // ─────────────────────────────────────────
@@ -737,7 +737,8 @@ async function fetchSheet() {
   return rows.slice(1)
     .filter(isFirst)
     .map(r => ({
-      athlete:  (r[iAth]  || '').trim(),
+      // Phones often type a curly apostrophe; match it to the roster's straight one.
+      athlete:  (r[iAth]  || '').trim().replace(/’/g, "'"),
       id:       (r[iId]   || '').trim(),
       name:     (r[iName] || '').trim(),
       type:     (r[iType] || '').trim(),
@@ -875,7 +876,8 @@ function renderChart(key) {
   wrap.innerHTML = '<canvas id="chart"></canvas>';
 
   if (!acts.length) {
-    wrap.innerHTML = '<p style="text-align:center;color:#888;padding:40px">No data yet</p>';
+    // The hidden canvas stays so the next filter click can still find the container.
+    wrap.innerHTML = '<canvas id="chart" hidden></canvas><p style="text-align:center;color:#888;padding:40px">No data yet</p>';
     return;
   }
 
@@ -1249,17 +1251,24 @@ function applyFilter(key) {
 // ─────────────────────────────────────────
 // INIT
 // ─────────────────────────────────────────
-// Anyone new in the sheet this year gets a button, colour and pace card.
-function addNewAthletes() {
-  const spare = ['#f4a261','#2a9d8f','#e9c46a','#90be6d'];
-  activities.filter(isEligible).forEach(a => {
-    if (ATHLETES.includes(a.athlete)) return;
-    ATH_COLORS[a.athlete] = spare[(ATHLETES.length - 5) % spare.length];
-    ATHLETES.push(a.athlete);
+// The season's roster gets a button, colour and pace card each. While the year is running,
+// so does anyone else in the sheet; once it is over, their activities are dropped.
+function setUpAthletes() {
+  if (Date.now() > YEAR_END.getTime()) {
+    activities = activities.filter(a => ATHLETES.includes(a.athlete));
+  } else {
+    const spare = ['#2a9d8f','#e9c46a','#90be6d'];
+    activities.filter(isEligible).forEach(a => {
+      if (ATHLETES.includes(a.athlete)) return;
+      ATH_COLORS[a.athlete] = spare[(ATHLETES.length - SEASON.roster.length) % spare.length];
+      ATHLETES.push(a.athlete);
+    });
+  }
+  ATHLETES.forEach(name => {
     const btn = document.createElement('button');
     btn.className = 'fbtn';
-    btn.dataset.key = a.athlete;
-    btn.textContent = shortName(a.athlete);
+    btn.dataset.key = name;
+    btn.textContent = shortName(name);
     document.getElementById('filter-bar').appendChild(btn);
   });
 }
@@ -1300,7 +1309,7 @@ function renderSeasonLabels() {
 async function init() {
   try {
     [activities] = await Promise.all([fetchSheet(), loadGroupTarget()]);
-    addNewAthletes();
+    setUpAthletes();
     renderSeasonLabels();
     renderSeasonLink();
 
