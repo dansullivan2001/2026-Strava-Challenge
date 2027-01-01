@@ -311,7 +311,7 @@ test('biggest walker: walks and hikes only, never counted, New Year email only',
 });
 
 test('New Year email: results first, own subject, week ends 31 Dec', () => {
-  const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2026km Challenge', newYear: true };
+  const emailOpts = { dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: '2026km Challenge', newYear: true, ceremony: CONFIG.AWARDS_CEREMONY[2026] };
   const o = { year: 2026, today: '2027-01-01', includedTypes: ['run'], walkingTypes: ['walk'], individualTarget: 2026 };
   const acts = [
     { athlete: 'Ann', type: 'Run', distance: 2500, date: '2026-11-01' },
@@ -323,6 +323,7 @@ test('New Year email: results first, own subject, week ends 31 Dec', () => {
   assert.strictEqual(m.subject, '🎆 Happy New Year! Ann wins the 2026 distance race with 2,500 km');
   assert.ok(m.html.includes('Happy New Year!'));
   assert.ok(m.html.includes('trophy ceremony on 3 January'));
+  assert.ok(!L('buildEmail')(s, L('decideCelebrations')(s, []), Object.assign({}, emailOpts, { ceremony: '' })).html.includes('ceremony'));
   assert.ok(m.html.includes('28 Dec – 31 Dec'));
   assert.ok(!m.html.includes('Weekly Summary'));
   assert.ok(m.html.indexOf('Final standings') < m.html.indexOf('Biggest Walker 2026</h2>'));

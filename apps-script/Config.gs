@@ -182,6 +182,10 @@ const CONFIG = {
   // Optional group stretch goal per year, shown once the group target is reached.
   STRETCH_TARGETS_KM: { 2026: 11000, 2027: 13500 },
 
+  // Awards ceremony date for each year's New Year email, e.g. 2027: '8 January'.
+  // Leave a year out and the email does not mention a ceremony.
+  AWARDS_CEREMONY: { 2026: '3 January' },
+
   CHALLENGE_NAME: '',
   DASHBOARD_URL: 'https://dansullivan2001.github.io/2026-Strava-Challenge/',
 
