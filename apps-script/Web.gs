@@ -105,7 +105,6 @@ function handleCallback_(p) {
     refreshToken: tokens.refresh_token,
     joinedAt: existing ? existing.joinedAt : new Date().toISOString(),
     needsReauth: false,
-    bidToken: existing ? existing.bidToken : undefined,
   };
   saveAthlete_(athlete);
 

@@ -353,9 +353,10 @@ function bidTable_(activities, bids, today, rules) {
   };
 }
 
-const BID_LINK_ = '{{BID_LINK}}';
-
-/** Email section. bidding = { table, window, today }. BID_LINK_ is filled in per recipient. */
+/**
+ * Email section. bidding = { table, window, today }. The weekly email is one message for
+ * everyone, so it carries no personal link: those go out in the bid reminder.
+ */
 function biddingSection_(bidding, box) {
   const t = bidding.table, w = bidding.window;
   let html = '<div style="' + box + 'padding:20px;"><h2 style="color:#FC4C02;margin-top:0;">🎯 Monthly bid week</h2>';
@@ -378,7 +379,7 @@ function biddingSection_(bidding, box) {
   }
   if (w.open) {
     html += '<p style="margin:14px 0 0;font-size:14px;">Bids for the week of ' + fmtDay_(w.monday) + ' close at midnight at the end of ' +
-      fmtDay_(w.closes) + '. <a href="' + BID_LINK_ + '" style="color:#FC4C02;font-weight:bold;">Enter your bid →</a></p>';
+      fmtDay_(w.closes) + '. <strong>Use the link in your own bid week email</strong> to enter or change yours.</p>';
   } else if (!t.rows.length) {
     html += '<p style="margin:0;font-size:14px;">Bidding for the week of ' + fmtDay_(w.monday) + ' opens on ' + fmtDay_(w.opens) + '.</p>';
   }

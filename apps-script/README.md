@@ -5,8 +5,8 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | What | How |
 |---|---|
 | Invite link: friend enters name + email, authorises Strava | `Web.gs` web app |
-| Daily activity sync (~21:00 London) | `syncActivities` → `Activities` tab (same columns as before, so `index.html` is unchanged) |
-| Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp) |
+| Daily activity sync (~21:00 London). From 2027 each person's first sync of the year goes back to 1 January; a year is closed once its New Year email has gone | `syncActivities` → `Activities` tab (same columns as before, so `index.html` is unchanged) |
+| Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp): one message to you, everyone else in BCC |
 | Celebrations | Weekly email becomes a celebration when the group reaches **athletes × year km** (5 × 2,027 = 10,135 for 2027), and a banner appears for each athlete who reaches **year km** individually. Each is sent once. |
 | Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026, 13,500 km for 2027). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
 | Monthly bid week | A separate points league from 2027, see [below](#monthly-bid-week). Settings are `BID_RULES_` in `Config.gs`; code is in `Bids.gs` and `Logic.gs`. |
@@ -21,13 +21,13 @@ Private data (Strava tokens, emails, secrets, celebration flags) is in **Script 
 
 - **Effort km**: runs, paddle sports and anything not listed count 1:1; bike rides 1/3; e-bike, ski and snowboard 1/5; swims x4. Walks do not count.
 - **Level**: average effort km a week over the 8 weeks ending the Sunday before the reminder, never below 10. New joiners need 4 weeks of history. It is fixed the first time it is worked out for a month.
-- **Bid week**: the first full Monday to Sunday of the month. Bids are open from the Friday before until midnight on the Sunday. `sendBidReminder` emails each person their own link on the Friday; the Sunday email repeats it.
+- **Bid week**: the first full Monday to Sunday of the month. Bids are open from the Friday before until midnight on the Sunday. `sendBidReminder` emails each person their own link on the Friday; the weekly email (one message for everyone) only reminds them to use it.
 - **Points**: hit the bid in bid week for 100 x (bid / level)², with bid / level counting up to 2. Each later week that reaches the bid again scores the same x (actual / bid), up to 1.5. A missed bid week makes later weeks worth half.
 - Bids are stored in the `Bids` tab, which is public like `Activities`, so bids can be seen before they close. Anyone who has a person's link can bid as them.
 
 ### Adding it to a running deployment
 
-1. Paste in the changed `Config.gs`, `Logic.gs`, `Web.gs`, `Store.gs`, `Email.gs`, `Setup.gs` and the new `Bids.gs`.
+1. Paste in `Config.gs`, `Logic.gs`, `Web.gs`, `Store.gs`, `Email.gs`, `Setup.gs` and the new `Bids.gs`.
 2. *Deploy → Manage deployments → edit the existing one → Version: New version*. Do **not** create a new deployment: that changes the `/exec` URL.
 3. Run `setup()` to book the Friday trigger.
 4. On a bid weekend, run `sendBidReminderTestToMe`, check the link, then `sendBidReminder`.
@@ -60,7 +60,7 @@ Disable the Pipedream workflows **before** `setup()` creates the triggers. Both 
 ## Things to know
 
 - **Scope**: `activity:read` (public activities). Strava's docs, as I recall them, say this also covers "Followers"-visibility activities and excludes only "Only You"; that is not verified. Activities set to "Only You" are never read.
-- **Year**: chosen by date. The 2027 season starts at 21:05 on Sunday 3 January 2027: `setup()` books two one-off sends: the New Year email (midnight at the end of 31 December) and `launch2027` (21:05 on 3 January, the first Silk Road email). The dashboard switches with the second. No edits, tab renames or new spreadsheet. Run `previewSilkRoadEmailToMe` to see a sample with made-up distances.
+- **Year**: chosen by date. The 2027 season starts at 21:05 on Sunday 3 January 2027: `setup()` books two one-off sends: the New Year email (midnight at the end of 31 December) and `launch2027` (21:05 on 3 January, the first Silk Road email). The dashboard switches with the second. No edits, tab renames or new spreadsheet. `launch2027` also books the 2027 New Year email, and the dashboard header then links to the 2026 results. Run `previewSilkRoadEmailToMe` to see a sample with made-up distances.
 - **Group target** counts everyone registered or with activities this year in the sheet, so a new joiner raises it. A celebration already sent is not repeated.
 - **Route**: 2026 landmarks scale so the finish equals the group target; 2027 distances are fixed, straight-line between cities, ending at London on the stretch goal.
 - **Public functions**: Apps Script exposes functions without a trailing underscore to pages it serves. Only people holding the invite key (or completing a Strava callback) are ever served an HTML page. Rotate `INVITE_KEY` if the link leaks. `sendWeeklyEmail` refuses to run twice within 5 days.

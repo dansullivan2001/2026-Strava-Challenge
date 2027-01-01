@@ -19,6 +19,8 @@ window.RouteGlobe = (() => {
   function draw() {
     const { canvas, stops, shownKm, mode, spin } = state;
     const width = canvas.parentElement.clientWidth;
+    // Hidden (an individual is selected): keep the last picture rather than shrinking to nothing.
+    if (!width) return;
     const height = mode === 'globe' ? Math.min(width, 460) : Math.round(width * 0.5);
     const ratio = window.devicePixelRatio || 1;
     canvas.width = width * ratio;
@@ -166,7 +168,8 @@ window.RouteGlobe = (() => {
       draw();
     });
     ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, () => { from = null; }));
-    window.onresize = draw;
+    // Redraws on a change of size, including when the card is shown again.
+    new ResizeObserver(draw).observe(container);
   }
 
   function legend(box, people) {

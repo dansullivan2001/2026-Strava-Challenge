@@ -23,6 +23,11 @@ function listAthletes_() {
 }
 
 function saveAthlete_(a) {
+  // A copy read before the bid link was created must not erase it.
+  if (!a.bidToken) {
+    const old = props_().getProperty(ATHLETE_PREFIX_ + a.id);
+    if (old) a.bidToken = JSON.parse(old).bidToken;
+  }
   props_().setProperty(ATHLETE_PREFIX_ + a.id, JSON.stringify(a));
 }
 

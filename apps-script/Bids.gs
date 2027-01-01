@@ -69,12 +69,6 @@ function athleteByBidToken_(token) {
 
 function bidUrl_(athlete) { return webAppUrl_() + '?bid=' + encodeURIComponent(bidToken_(athlete.id)); }
 
-/** Fills in the reader's own link. Without an athlete (the organiser's test copy) it goes to the dashboard. */
-function withBidLink_(html, athlete) {
-  if (html.indexOf(BID_LINK_) === -1) return html;
-  return html.split(BID_LINK_).join(esc_(athlete ? bidUrl_(athlete) : CONFIG.DASHBOARD_URL));
-}
-
 /** What the weekly email and dashboard show. */
 function biddingNow_() {
   const today = todayIso_();

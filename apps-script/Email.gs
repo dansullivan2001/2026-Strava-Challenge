@@ -27,6 +27,8 @@ function sendWeeklyEmail() {
 function launch2027() {
   if (props_().getProperty('LAUNCHED_2027')) return;
   applySeason_(2027);
+  // Books the 2027 New Year email; setup() only booked the 2026 one.
+  try { scheduleNewYearEmail(); } catch (err) { alertOwner_('New Year email not booked', String(err)); }
   if (runWeekly_(false, { force: true })) props_().setProperty('LAUNCHED_2027', new Date().toISOString());
 }
 
@@ -96,23 +98,25 @@ function runWeekly_(testOnly, options) {
   });
 
   const recipients = testOnly
-    ? [{ email: ownerEmail_(), athlete: athletes.find(a => a.email === ownerEmail_()) }]
-    : athletes.filter(a => a.email).map(a => ({ email: a.email, athlete: a }));
+    ? [ownerEmail_()]
+    : athletes.filter(a => a.email).map(a => a.email);
 
+  // One message for everyone: addresses go in BCC so nobody sees anyone else's.
   let sent = 0;
-  recipients.forEach(r => {
-    const to = r.email;
+  if (recipients.length) {
+    const owner = ownerEmail_();
+    const bcc = recipients.filter(e => e.toLowerCase() !== owner.toLowerCase());
     try {
-      const html = withBidLink_(mail.html, r.athlete);
-      const message = { to: to, subject: mail.subject, body: mail.text, htmlBody: html, name: CONFIG.CHALLENGE_NAME };
+      const message = { to: owner, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: CONFIG.CHALLENGE_NAME };
+      if (bcc.length) message.bcc = bcc.join(',');
       if (map) message.inlineImages = { routemap: map };
       MailApp.sendEmail(message);
-      sent++;
+      sent = recipients.length;
     } catch (err) {
-      console.error('Email to ' + to + ' failed: ' + err.message);
+      console.error('Email failed: ' + err.message);
     }
-  });
-  console.log('Sent ' + sent + '/' + recipients.length + ' emails. Remaining daily quota: ' + MailApp.getRemainingDailyQuota());
+  }
+  console.log('Sent to ' + sent + '/' + recipients.length + ' recipients. Remaining daily quota: ' + MailApp.getRemainingDailyQuota());
 
   if (!testOnly && sent > 0) {
     setFlags_(cel.flagsToSet);
@@ -121,7 +125,7 @@ function runWeekly_(testOnly, options) {
   }
   const delivered = sent > 0;
   if (!testOnly && sent < recipients.length) {
-    alertOwner_('Weekly email not fully sent', 'Sent ' + sent + ' of ' + recipients.length + '. See Executions in the Apps Script editor.');
+    alertOwner_('Weekly email not sent', 'Nobody received it. See Executions in the Apps Script editor.');
   }
   return delivered;
 }
@@ -152,13 +156,14 @@ function routeMap_(stats) {
     path(stops, '0x777777cc', 3);
     const here = pointAlong_(stops, stats.groupTotal);
     if (stats.groupTotal > 0) path(stops.filter(s => s.km <= stats.groupTotal).concat([here]), '0xfc4c02ff', 6);
+    // The group's pin goes first, in the default style: a style needs a letter or digit label,
+    // and once one is set it applies to every marker added after it.
+    map.addMarker(here.lat, here.lon);
     stats.athletes.forEach(a => {
       const p = pointAlong_(stops, a.ytd * ROUTES[CONFIG.YEAR].dotScale);
       map.setMarkerStyle(Maps.StaticMap.MarkerSize.MID, '0x' + athleteColour_(a.name).slice(1), athleteLetter_(a.name));
       map.addMarker(p.lat, p.lon);
     });
-    map.setMarkerStyle(Maps.StaticMap.MarkerSize.DEFAULT, '0xfc4c02', '');
-    map.addMarker(here.lat, here.lon);
     return map.getBlob().setName('route.png');
   } catch (err) {
     console.error('Route map failed: ' + err.message);

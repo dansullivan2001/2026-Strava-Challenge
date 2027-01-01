@@ -415,9 +415,8 @@ test('bid league and email section', () => {
     dashboardUrl: 'https://example.com/', landmarks: CONFIG.LANDMARKS, routeBaseKm: 10130, challengeName: 'x',
     bidding: { table: L('bidTable_')(bidActs, bids, today, bidRules), window: L('bidWindow_')(today, bidRules), today },
   }).html;
-  assert.ok(mail('2027-01-31').includes('Enter your bid'));
-  assert.ok(mail('2027-01-31').includes('{{BID_LINK}}'));
-  assert.ok(!mail('2027-01-24').includes('{{BID_LINK}}'));
+  assert.ok(mail('2027-01-31').includes('close at midnight'));
+  assert.ok(!mail('2027-01-24').includes('close at midnight'));
   assert.ok(mail('2027-01-24').includes('Monthly bid week'));
 });
 
