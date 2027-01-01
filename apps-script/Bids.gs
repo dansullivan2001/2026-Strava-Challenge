@@ -178,3 +178,39 @@ function bidReminder_(testOnly) {
     alertOwner_('Bid reminder not fully sent', 'Sent ' + sent + ' of ' + athletes.length + '. See Executions in the Apps Script editor.');
   }
 }
+
+/**
+ * Run by hand, once: copies 2026 activities for people who joined after 2026 closed, so that
+ * they have a level for January. Their rows sit in Activities with everyone else's. The 2026
+ * results do not change: the dashboard drops people who were not in that season.
+ * Logs each person's bid link (visible only in your execution log).
+ */
+function add2026HistoryForNewJoiners() {
+  const all = listAthletes_();
+  const in2026 = new Set(athletesFor_(2026, all).map(a => a.id));
+  const joiners = all.filter(a => !in2026.has(a.id));
+  if (!joiners.length) { console.log('No new joiners.'); return; }
+
+  const fetched = joiners.map(a => ({
+    athlete: a,
+    acts: fetchActivities_(refreshAccessToken_(a), Date.UTC(2026, 0, 1) / 1000, Date.UTC(2027, 0, 2) / 1000),
+  }));
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) throw new Error('A sync is running. Try again in a minute.');
+  try {
+    const sheet = ensureActivitiesSheet_();
+    const seen = existingActivityIds_(sheet);
+    fetched.forEach(f => {
+      const rows = f.acts
+        .filter(act => !act.private && act.visibility !== 'only_me' && !seen.has(String(act.id)))
+        .map(act => activityRow_(f.athlete, act))
+        .filter(row => row[6].slice(0, 4) === '2026');
+      appendRows_(sheet, rows);
+      console.log(f.athlete.name + ': added ' + rows.length + ' activities from 2026.');
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  joiners.forEach(a => console.log(a.name + ' bid link: ' + bidUrl_(a)));
+}

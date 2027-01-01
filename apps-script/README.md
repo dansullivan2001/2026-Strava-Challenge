@@ -30,7 +30,8 @@ Private data (Strava tokens, emails, secrets, celebration flags) is in **Script 
 1. Paste in `Config.gs`, `Logic.gs`, `Web.gs`, `Store.gs`, `Email.gs`, `Setup.gs` and the new `Bids.gs`.
 2. *Deploy → Manage deployments → edit the existing one → Version: New version*. Do **not** create a new deployment: that changes the `/exec` URL.
 3. Run `setup()` to book the Friday trigger.
-4. On a bid weekend, run `sendBidReminderTestToMe`, check the link, then `sendBidReminder`.
+4. If someone joined after 2026 closed, run `add2026HistoryForNewJoiners` once so that they have a level.
+5. On a bid weekend, run `sendBidReminderTestToMe`, check the link, then `sendBidReminder`.
 
 ## Setup
 
