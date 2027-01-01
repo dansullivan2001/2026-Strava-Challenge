@@ -105,7 +105,7 @@ function runWeekly_(testOnly, options) {
   let sent = 0;
   if (recipients.length) {
     const owner = ownerEmail_();
-    const bcc = recipients.filter(e => e.toLowerCase() !== owner.toLowerCase());
+    const bcc = recipients.filter(e => !sameMailbox_(e, owner));
     try {
       const message = { to: owner, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: CONFIG.CHALLENGE_NAME };
       if (bcc.length) message.bcc = bcc.join(',');

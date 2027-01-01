@@ -5,6 +5,12 @@
 
 const BID_HEADERS_ = ['Name', 'Month', 'Goal km', 'Level km', 'Updated'];
 
+/** gmail.com and googlemail.com are the same mailbox. */
+function sameMailbox_(a, b) {
+  const norm = s => String(s || '').trim().toLowerCase().replace(/@googlemail\.com$/, '@gmail.com');
+  return norm(a) === norm(b);
+}
+
 function bidRules_() { return Object.assign({ includedTypes: CONFIG.INCLUDED_TYPES }, BID_RULES_); }
 
 function readBids_() {
@@ -154,7 +160,7 @@ function bidReminder_(testOnly) {
 
   try { syncActivities(); } catch (err) { console.error('Pre-reminder sync failed: ' + err.message); }
 
-  const athletes = listAthletes_().filter(a => testOnly ? a.email === ownerEmail_() : a.email);
+  const athletes = listAthletes_().filter(a => testOnly ? sameMailbox_(a.email, ownerEmail_()) : a.email);
   if (!athletes.length) { console.log('Nobody to email.'); return; }
   const name = (ROUTES[Number(w.month.slice(0, 4))] || {}).title || CONFIG.CHALLENGE_NAME;
 
