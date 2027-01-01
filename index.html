@@ -1285,7 +1285,8 @@ async function loadGroupTarget() {
 
 // Link between the finished season and the current one.
 function renderSeasonLink() {
-  if (Date.now() < SEASON_2027_START) return;
+  // A ?year=2027 preview shows the link too.
+  if (YEAR !== 2027 && Date.now() < SEASON_2027_START) return;
   const link = document.getElementById('season-link');
   link.href = YEAR === 2027 ? '?year=2026' : '?';
   link.textContent = YEAR === 2027 ? 'View 2026 results →' : 'Back to 2027 →';
