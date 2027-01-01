@@ -420,6 +420,12 @@ test('bid league and email section', () => {
   assert.ok(mail('2027-01-24').includes('Monthly bid week'));
 });
 
+test('no weekly distance shown before the first bid week', () => {
+  const week = today => L('bidTable_')([run('Ann', '2027-01-01', 12), run('Ann', '2027-01-05', 7)], [bid], today, bidRules).rows[0].weekKm;
+  assert.strictEqual(week('2027-01-03'), null);
+  assert.strictEqual(week('2027-01-05'), 7);
+});
+
 test('dashboard bid scoring matches Logic.gs', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
   const page = vm.createContext({});

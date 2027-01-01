@@ -1310,7 +1310,8 @@ function bidTable(acts, bids, today, types) {
     r.total += s.points;
     if (b.month === month) { r.goal = b.goal; r.status = s.status; r.monthPoints = s.points; }
   });
-  rows.forEach(r => { r.weekKm = effortWeek(acts, r.name, isoMonday(today), types); });
+  const scoring = !!month && bidMonday(month) <= today;
+  rows.forEach(r => { r.weekKm = scoring ? effortWeek(acts, r.name, isoMonday(today), types) : null; });
   return { month, rows: [...rows.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)) };
 }
 // BIDS-END
@@ -1346,7 +1347,7 @@ function renderBids(key) {
       <td><span class="rank-chip ${['rank-1','rank-2','rank-3'][i] || ''}">${i+1}</span></td>
       <td class="ath-name">${esc(shortName(r.name))}</td>
       <td>${r.goal === null ? 'no bid' : `${r.goal.toFixed(1)} km ${label[r.status]}`}</td>
-      <td>${r.weekKm.toFixed(1)} km</td>
+      <td>${r.weekKm === null ? '–' : `${r.weekKm.toFixed(1)} km`}</td>
       <td>${Math.round(r.monthPoints)}</td>
       <td><strong>${Math.round(r.total)}</strong></td>
     </tr>`).join('');
