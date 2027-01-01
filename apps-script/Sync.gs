@@ -86,9 +86,15 @@ function refreshChallengeTab_() {
 
 /**
  * Fetches and appends new activities for the given athletes.
+ * From 2027, anyone not yet fetched from 1 January is, whatever afterEpoch says.
+ * Nothing is added to a year once its New Year email has gone.
  * Returns { added, failures:[{ name, message, reauth, alreadyFlagged }] }.
  */
 function syncAthletes_(athletes, afterEpoch) {
+  if (props_().getProperty(newYearSentKey_())) {
+    console.log(CONFIG.YEAR + ' is closed; not syncing.');
+    return { added: 0, failures: [] };
+  }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) throw new Error('Another sync is already running.');
   const failures = [];
@@ -97,11 +103,13 @@ function syncAthletes_(athletes, afterEpoch) {
     const sheet = ensureActivitiesSheet_();
     const seen = existingActivityIds_(sheet);
     const rows = [];
+    const caughtUp = [];
     athletesFor_(CONFIG.YEAR, athletes).forEach(athlete => {
       const wasFlagged = !!athlete.needsReauth;
       try {
         const token = refreshAccessToken_(athlete);
-        fetchActivities_(token, afterEpoch, yearEndEpoch_()).forEach(act => {
+        const wholeYear = CONFIG.YEAR >= 2027 && athlete.syncedYear !== CONFIG.YEAR;
+        fetchActivities_(token, wholeYear ? yearStartEpoch_() : afterEpoch, yearEndEpoch_()).forEach(act => {
           // A grant shared with another use of this Strava app can be wider than we ask for.
           if (act.private || act.visibility === 'only_me') return;
           const row = activityRow_(athlete, act);
@@ -111,6 +119,7 @@ function syncAthletes_(athletes, afterEpoch) {
           seen.add(id);
           rows.push(row);
         });
+        if (wholeYear) caughtUp.push(athlete);
       } catch (err) {
         const reauth = err.status === 400 || err.status === 401;
         if (reauth) { athlete.needsReauth = true; saveAthlete_(athlete); }
@@ -119,6 +128,8 @@ function syncAthletes_(athletes, afterEpoch) {
       }
     });
     appendRows_(sheet, rows);
+    // Marked only once the rows are written, so a failed write is fetched again.
+    caughtUp.forEach(a => { a.syncedYear = CONFIG.YEAR; saveAthlete_(a); });
     added = rows.length;
     refreshChallengeTab_();
   } finally {

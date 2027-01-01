@@ -27,6 +27,8 @@ function sendWeeklyEmail() {
 function launch2027() {
   if (props_().getProperty('LAUNCHED_2027')) return;
   applySeason_(2027);
+  // Books the 2027 New Year email; setup() only booked the 2026 one.
+  try { scheduleNewYearEmail(); } catch (err) { alertOwner_('New Year email not booked', String(err)); }
   if (runWeekly_(false, { force: true })) props_().setProperty('LAUNCHED_2027', new Date().toISOString());
 }
 

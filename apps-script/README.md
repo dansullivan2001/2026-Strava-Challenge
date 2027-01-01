@@ -5,7 +5,7 @@ Replaces the Pipedream workflows (closing 31 March 2027). One Apps Script projec
 | What | How |
 |---|---|
 | Invite link: friend enters name + email, authorises Strava | `Web.gs` web app |
-| Daily activity sync (~21:00 London) | `syncActivities` → `Activities` tab (same columns as before, so `index.html` is unchanged) |
+| Daily activity sync (~21:00 London). From 2027 each person's first sync of the year goes back to 1 January; a year is closed once its New Year email has gone | `syncActivities` → `Activities` tab (same columns as before, so `index.html` is unchanged) |
 | Weekly email (Sunday ~21:00 London) | `sendWeeklyEmail` via Gmail (MailApp): one message to you, everyone else in BCC |
 | Celebrations | Weekly email becomes a celebration when the group reaches **athletes × year km** (5 × 2,027 = 10,135 for 2027), and a banner appears for each athlete who reaches **year km** individually. Each is sent once. |
 | Stretch goal | `STRETCH_TARGETS_KM` in `Config.gs` (11,000 km for 2026, 13,500 km for 2027). Once the group target is reached, the "Road to" box tracks the stretch goal instead, with km to go and the km a day needed, and the email celebrates it once when reached. |
@@ -44,7 +44,7 @@ Disable the Pipedream workflows **before** `setup()` creates the triggers. Both 
 ## Things to know
 
 - **Scope**: `activity:read` (public activities). Strava's docs, as I recall them, say this also covers "Followers"-visibility activities and excludes only "Only You"; that is not verified. Activities set to "Only You" are never read.
-- **Year**: chosen by date. The 2027 season starts at 21:05 on Sunday 3 January 2027: `setup()` books two one-off sends: the New Year email (midnight at the end of 31 December) and `launch2027` (21:05 on 3 January, the first Silk Road email). The dashboard switches with the second. No edits, tab renames or new spreadsheet. Run `previewSilkRoadEmailToMe` to see a sample with made-up distances.
+- **Year**: chosen by date. The 2027 season starts at 21:05 on Sunday 3 January 2027: `setup()` books two one-off sends: the New Year email (midnight at the end of 31 December) and `launch2027` (21:05 on 3 January, the first Silk Road email). The dashboard switches with the second. No edits, tab renames or new spreadsheet. `launch2027` also books the 2027 New Year email, and the dashboard header then links to the 2026 results. Run `previewSilkRoadEmailToMe` to see a sample with made-up distances.
 - **Group target** counts everyone registered or with activities this year in the sheet, so a new joiner raises it. A celebration already sent is not repeated.
 - **Route**: 2026 landmarks scale so the finish equals the group target; 2027 distances are fixed, straight-line between cities, ending at London on the stretch goal.
 - **Public functions**: Apps Script exposes functions without a trailing underscore to pages it serves. Only people holding the invite key (or completing a Strava callback) are ever served an HTML page. Rotate `INVITE_KEY` if the link leaks. `sendWeeklyEmail` refuses to run twice within 5 days.

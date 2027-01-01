@@ -371,6 +371,7 @@
       <div>
         <h1>10,130km <span>Challenge (2026)</span></h1>
         <div class="hdr-sub" id="hdr-sub">Loading...</div>
+        <a class="hdr-sub" id="season-link" style="display:none"></a>
       </div>
     </div>
     <div class="hdr-right">
@@ -1273,6 +1274,15 @@ async function loadGroupTarget() {
   } catch (e) { console.warn('Using the default group target', e); }
 }
 
+// Link between the finished season and the current one.
+function renderSeasonLink() {
+  if (Date.now() < SEASON_2027_START) return;
+  const link = document.getElementById('season-link');
+  link.href = YEAR === 2027 ? '?year=2026' : '?';
+  link.textContent = YEAR === 2027 ? 'View 2026 results →' : 'Back to 2027 →';
+  link.style.display = 'block';
+}
+
 function renderSeasonLabels() {
   const tgt = GROUP_TGT.toLocaleString('en-GB');
   document.title = YEAR === 2026 ? `${tgt}km Challenge (${YEAR})` : `The Silk Road: Tokyo to London (${YEAR})`;
@@ -1292,6 +1302,7 @@ async function init() {
     [activities] = await Promise.all([fetchSheet(), loadGroupTarget()]);
     addNewAthletes();
     renderSeasonLabels();
+    renderSeasonLink();
 
     document.getElementById('loading').style.display   = 'none';
     document.getElementById('dashboard').style.display = '';
